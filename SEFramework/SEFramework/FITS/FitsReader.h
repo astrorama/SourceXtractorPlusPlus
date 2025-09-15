@@ -1,4 +1,4 @@
-/** Copyright © 2019 Université de Genève, LMU Munich - Faculty of Physics, IAP-CNRS/Sorbonne Université
+/** Copyright © 2019-2025 Université de Genève, LMU Munich - Faculty of Physics, IAP-CNRS/Sorbonne Université
  *
  * This library is free software; you can redistribute it and/or modify it under
  * the terms of the GNU Lesser General Public License as published by the Free
@@ -15,13 +15,13 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 /**
- * @file SEFramework/Image/FitsReader.h
+ * @file SEFramework/FITS/FitsReader.h
  * @date 09/01/25
  * @author embray
  */
 
-#ifndef _SEFRAMEWORK_IMAGE_FITSREADER_H
-#define _SEFRAMEWORK_IMAGE_FITSREADER_H
+#ifndef _SEFRAMEWORK_FITS_FITSREADER_H
+#define _SEFRAMEWORK_FITS_FITSREADER_H
 
 #include "SEFramework/Image/BufferedImage.h"
 #include "SEFramework/Image/ImageFileReader.h"
@@ -71,4 +71,5 @@ private:
 } /* namespace SourceXtractor */
 
 
-#endif
+#endif  /* _SEFRAMEWORK_FITS_FITSREADER_H */
+
