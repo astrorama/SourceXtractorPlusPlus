@@ -111,7 +111,7 @@ public:
    * Select a zero-based cube layer; throws if it is outside [0, getDepth()).
    * Select the layer before creating buffered views: their cache keys do not include the layer.
    */
-  void setLayer(int layer);
+  void setLayer(int layer) override;
 
   std::shared_ptr<ImageTile> getImageTile(int x, int y, int width, int height) const override;
 
