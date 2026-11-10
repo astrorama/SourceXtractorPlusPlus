@@ -121,9 +121,10 @@ class MeasurementConfig:
                 weight_hdu_list = weight_file.hdu_list
                 if len(weight_hdu_list) != len(image_hdu_list):
                     raise ValueError(
-                        "Weight file {!r} contains {} image HDU(s), but {} measurement image(s) were selected "
-                        "from {!r}. Provide one weight HDU per measurement image or set weight_hdu to reuse one."
-                        .format(weight, len(weight_hdu_list), len(image_hdu_list), image)
+                        f"Weight file {weight!r} contains {len(weight_hdu_list)} image HDU(s), "
+                        f"but {len(image_hdu_list)} measurement image(s) were selected "
+                        f"from {image!r}. Provide one weight HDU per measurement image or set "
+                        f"weight_hdu to reuse one."
                     )
             weight_file_list = [weight_file] * len(image_hdu_list)
 
@@ -257,9 +258,9 @@ class MeasurementConfig:
                 # handle weight as data cube
                 if tuple(weight_dims) != tuple(dims):
                     raise ValueError(
-                        "Weight cube {!r} (HDU {}) has dimensions {}, but measurement cube {!r} (HDU {}) has "
-                        "dimensions {}. The width, height, and depth must match."
-                        .format(weight, weight_hdu, tuple(weight_dims), image, cube_hdu, tuple(dims))
+                        f"Weight cube {weight!r} (HDU {weight_hdu}) has dimensions "
+                        f"{tuple(weight_dims)}, but measurement cube {image!r} (HDU {cube_hdu}) "
+                        f"has dimensions {tuple(dims)}. The width, height, and depth must match."
                     )
 
                 weight_file_list = [weight_fits_file] * cube_size
@@ -270,9 +271,9 @@ class MeasurementConfig:
                 weight_file_list = [weight_fits_file] * cube_size
                 if len(weight_hdu_list) != cube_size:
                     raise ValueError(
-                        "Weight file {!r} contains {} image HDU(s), but cube {!r} provides {} measurement image(s). "
-                        "Provide one weight HDU per measurement image."
-                        .format(weight, len(weight_hdu_list), image, cube_size)
+                        f"Weight file {weight!r} contains {len(weight_hdu_list)} image HDU(s), "
+                        f"but cube {image!r} provides {cube_size} measurement image(s). "
+                        f"Provide one weight HDU per measurement image."
                     )
                 weight_layer_list = [0] * cube_size
 
@@ -302,10 +303,10 @@ class MeasurementConfig:
         print('Measurement images:', file=file)
         for i in self._measurement_images:
             im = self._measurement_images[i]
-            print('Image {}'.format(i), file=file)
-            print('      File: {}'.format(im.file), file=file)
-            print('       PSF: {}'.format(im.psf_file), file=file)
-            print('    Weight: {}'.format(im.weight_file), file=file)
+            print(f'Image {i}', file=file)
+            print(f'      File: {im.file}', file=file)
+            print(f'       PSF: {im.psf_file}', file=file)
+            print(f'    Weight: {im.weight_file}', file=file)
 
     def add_aperture_photometry(self, target, apertures):
         """
@@ -364,15 +365,15 @@ class MeasurementConfig:
                 if not t.is_leaf():
                     raise Exception('The MeasurementGroup is not a leaf')
                 elif len(t) != 1:
-                    raise Exception('The MeasurementGroup contains {} images'.format(len(t)))
+                    raise Exception(f'The MeasurementGroup contains {len(t)} images')
                 t = [i for i in t][0]
 
             if not isinstance(t, MeasurementImage):
                 raise Exception(
-                    'Only MeasurementImage supported as targets, got {}'.format(type(t)))
+                    f'Only MeasurementImage supported as targets, got {type(t)}')
             else:
                 if t.id in self._apertures_for_image:
-                    raise Exception('Apertures already set for the image {}'.format(t.id))
+                    raise Exception(f'Apertures already set for the image {t.id}')
                 self._apertures_for_image[t.id] = cpp.Aperture(apertures)
                 outputs.append(self._apertures_for_image[t.id])
 
@@ -390,11 +391,11 @@ class MeasurementConfig:
         if self._model_fitting_parameter_columns:
             print('Model fitting parameter outputs:', file=file)
             for n, ids in self._model_fitting_parameter_columns:
-                print('    {} : {}'.format(n, ids), file=file)
+                print(f'    {n} : {ids}', file=file)
         if self._aperture_columns:
             print('Aperture outputs:', file=file)
             for n, ids in self._aperture_columns:
-                print('    {} : {}'.format(n, ids), file=file)
+                print(f'    {n} : {ids}', file=file)
 
     def add_output_column(self, name, params):
         """
@@ -421,11 +422,12 @@ class MeasurementConfig:
         model_fitting.ParameterBase
         """
         if name in self._used_names:
-            raise ValueError('Column {} is already set'.format(name))
+            raise ValueError(f'Column {name} is already set')
+
         if not isinstance(params, list):
             params = [params]
         if not params:
-            raise ValueError('Output column {} requires at least one parameter'.format(name))
+            raise ValueError(f'Output column {name} requires at least one parameter')
 
         for base, columns in self._column_map.items():
             if all(isinstance(param, base) for param in params):
@@ -436,7 +438,7 @@ class MeasurementConfig:
                 self._used_names.add(name)
                 return
 
-        raise TypeError('Output column {} requires all model-fitting parameters or all apertures'.format(name))
+        raise TypeError(f'Output column {name} requires all model-fitting parameters or all apertures')
 
 
 global_measurement_config = MeasurementConfig()

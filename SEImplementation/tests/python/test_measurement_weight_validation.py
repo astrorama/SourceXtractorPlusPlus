@@ -29,7 +29,7 @@ class MeasurementWeightValidationTest(unittest.TestCase):
         measurement_cube = self.write_fits("measurement_cube.fits", np.stack([self.plane] * 3))
 
         for count in (0, 1, 3, 4):
-            weight = self.write_fits("weight_{}.fits".format(count), *([self.plane] * count))
+            weight = self.write_fits(f"weight_{count}.fits", *([self.plane] * count))
             for method, image in (("load_fits_image", measurement_file), ("load_fits_data_cube", measurement_cube)):
                 with self.subTest(method=method, weight_count=count):
                     config = MeasurementConfig()
@@ -42,7 +42,7 @@ class MeasurementWeightValidationTest(unittest.TestCase):
                         message = str(raised.exception)
                         self.assertIn(weight, message)
                         self.assertIn(image, message)
-                        self.assertIn("contains {} image HDU".format(count), message)
+                        self.assertIn(f"contains {count} image HDU", message)
                         self.assertIn("3 measurement image", message)
                         self.assertFalse(config.measurement_images)
 
