@@ -22,6 +22,7 @@ from typing import Any, IO, TypeAlias, cast, overload
 
 import _SourceXtractorPy as cpp
 
+from ..dimensions import Dimensions
 from .measurement_images import (DataCubeSlice, FitsFile, ImageGroup, MeasurementGroup,
                                  MeasurementImage)
 from .model_fitting import FittableParameter, ModelFitting, ParameterBase
@@ -243,10 +244,10 @@ class MeasurementConfig:
 
         dims = image_cube_file.get_dimensions(cube_hdu)
 
-        if len(dims) != 3:
+        if not dims.is_cube:
             raise ValueError("Not a data cube!")
 
-        cube_size = dims[2]
+        cube_size = dims.depth
         image_layers = range(cube_size)
         psf_hdus: Iterable[int]
         psf_files: Iterable[str] | Iterable[FitsFile] | Iterable[None]
@@ -286,8 +287,9 @@ class MeasurementConfig:
             else:
                 weight_hdu = weight_cube_hdu
 
-            weight_dims = weight_fits_file.get_dimensions(weight_hdu) if weight_hdu is not None else ()
-            if len(weight_dims) == 3:
+            weight_dims = (weight_fits_file.get_dimensions(weight_hdu)
+                           if weight_hdu is not None else Dimensions.empty())
+            if weight_dims.is_cube:
                 # handle weight as data cube
                 if tuple(weight_dims) != tuple(dims):
                     raise ValueError(
