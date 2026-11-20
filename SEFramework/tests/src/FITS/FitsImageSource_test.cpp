@@ -35,13 +35,14 @@
 using namespace SourceXtractor;
 
 struct FitsImageSourceFixture {
-  std::string mhdu_path, primary_path, wcs_path;
+  std::string mhdu_path, primary_path, wcs_path, cube_path;
   Elements::TempFile temp_path;
 
   FitsImageSourceFixture() : temp_path("FitsImageSource_test_%%%%%%.fits") {
     mhdu_path = Elements::getAuxiliaryPath("multiple_hdu.fits").native();
     primary_path = Elements::getAuxiliaryPath("with_primary.fits").native();
     wcs_path = Elements::getAuxiliaryPath("wcs_header.fits").native();
+    cube_path = Elements::getAuxiliaryPath("cube.fits").native();
   }
 };
 
@@ -64,6 +65,60 @@ public:
 //-----------------------------------------------------------------------------
 
 BOOST_AUTO_TEST_SUITE(FitsImageSource_test)
+
+//-----------------------------------------------------------------------------
+
+/**
+ * The data cube fixture, whose three axes are all different lengths
+ *
+ *
+ * Every other test image was square, 2-D which before this test was added
+ * obscured the fact that the depth of image cubes was not set properly.
+ */
+BOOST_FIXTURE_TEST_CASE(cube_dimensions_test, FitsImageSourceFixture) {
+  auto img_src = std::make_shared<FitsImageSource>(cube_path, 0, ImageTile::FloatImage);
+  BOOST_CHECK_EQUAL(img_src->getWidth(), 5);
+  BOOST_CHECK_EQUAL(img_src->getHeight(), 4);
+
+  // fits_get_img_param used to be asked for only two axes, leaving this to
+  // return 1
+  BOOST_CHECK_EQUAL(img_src->getDepth(), 3);
+}
+
+//-----------------------------------------------------------------------------
+
+/// setLayer picks which layer the tiles come from
+BOOST_FIXTURE_TEST_CASE(cube_set_layer_test, FitsImageSourceFixture) {
+  auto img_src = std::make_shared<FitsImageSource>(cube_path, 0, ImageTile::FloatImage);
+
+  for (int layer = 0; layer < 3; layer++) {
+    img_src->setLayer(layer);
+    auto tile = img_src->getImageTile(0, 0, 5, 4);
+    BOOST_CHECK_CLOSE(tile->getValue<SeFloat>(0, 0), layer * 100.f, 1e-8);
+    BOOST_CHECK_CLOSE(tile->getValue<SeFloat>(4, 3), layer * 100.f + 34.f, 1e-8);
+  }
+}
+
+//-----------------------------------------------------------------------------
+
+/// The bounds check was written with && and so could never be satisfied
+BOOST_FIXTURE_TEST_CASE(cube_rejects_a_missing_layer_test, FitsImageSourceFixture) {
+  auto img_src = std::make_shared<FitsImageSource>(cube_path, 0, ImageTile::FloatImage);
+  img_src->setLayer(2);
+  BOOST_CHECK_THROW(img_src->setLayer(3), Elements::Exception);
+  BOOST_CHECK_THROW(img_src->setLayer(-1), Elements::Exception);
+
+  // A rejected layer leaves the selected one in place
+  BOOST_CHECK_CLOSE(img_src->getImageTile(0, 0, 1, 1)->getValue<SeFloat>(0, 0), 200.f, 1e-8);
+}
+
+//-----------------------------------------------------------------------------
+
+/// A plain two-dimensional image is not a data cube
+BOOST_FIXTURE_TEST_CASE(depth_is_zero_without_a_cube_test, FitsImageSourceFixture) {
+  auto img_src = std::make_shared<FitsImageSource>(primary_path, 0, ImageTile::FloatImage);
+  BOOST_CHECK_EQUAL(img_src->getDepth(), 0);
+}
 
 //-----------------------------------------------------------------------------
 
@@ -285,33 +340,6 @@ BOOST_FIXTURE_TEST_CASE(write_without_serializable_wcs, FitsImageSourceFixture) 
     BOOST_CHECK(!metadata->contains("CTYPE1"));
     BOOST_CHECK(!metadata->contains("CRPIX1"));
     BOOST_CHECK(!metadata->contains("CRVAL1"));
-  }
-}
-
-//-----------------------------------------------------------------------------
-
-BOOST_FIXTURE_TEST_CASE(cube_layer_bounds, FitsImageSourceFixture) {
-  // Create a real cube so both valid boundary layers can be read back.
-  fitsfile* file = nullptr;
-  int status = 0;
-  auto filename = "!" + temp_path.path().native();
-  long axes[] = {1, 1, 3};
-  float pixels[] = {11, 22, 33};
-  fits_create_file(&file, filename.c_str(), &status);
-  fits_create_img(file, FLOAT_IMG, 3, axes, &status);
-  fits_write_img(file, TFLOAT, 1, 3, pixels, &status);
-  fits_close_file(file, &status);
-  BOOST_REQUIRE_EQUAL(status, 0);
-
-  auto source = std::make_shared<FitsImageSource>(temp_path.path().native());
-  BOOST_REQUIRE_EQUAL(source->getDepth(), 3);
-  for (int layer : {0, 2}) {
-    source->setLayer(layer);
-    BOOST_CHECK_EQUAL(source->getImageTile(0, 0, 1, 1)->getValue<float>(0, 0), pixels[layer]);
-    BOOST_CHECK_THROW(source->setLayer(-1), Elements::Exception);
-    BOOST_CHECK_THROW(source->setLayer(3), Elements::Exception);
-    // Rejected requests must leave the selected layer unchanged.
-    BOOST_CHECK_EQUAL(source->getImageTile(0, 0, 1, 1)->getValue<float>(0, 0), pixels[layer]);
   }
 }
 

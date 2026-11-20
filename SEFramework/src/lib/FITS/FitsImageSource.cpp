@@ -37,6 +37,7 @@
 #include <boost/filesystem/operations.hpp>
 #include <boost/filesystem/path.hpp>
 #include <boost/regex.hpp>
+#include <algorithm>
 #include <iomanip>
 #include <string>
 
@@ -105,6 +106,8 @@ FitsImageSource::FitsImageSource(const std::string& filename, int hdu_number,
     switchHdu(fptr, m_hdu_number);
   }
 
+  // maxdim 3, or naxes[2] is left untouched and the depth of a data cube
+  // reads back as the 1 it was initialised to
   fits_get_img_param(fptr, 3, &bitpix, &naxis, naxes, &status);
   if (status != 0 || (naxis != 2 && naxis != 3)) {
     char error_message[32];
@@ -116,7 +119,7 @@ FitsImageSource::FitsImageSource(const std::string& filename, int hdu_number,
 
   m_width = naxes[0];
   m_height = naxes[1];
-  m_depth = naxis >= 3 ? naxes[2] : 1;
+  m_depth = naxis == 3 ? naxes[2] : 0;
 
   if (image_type < 0) {
     m_image_type = convertImageType(bitpix);
@@ -309,7 +312,7 @@ void FitsImageSource::switchHdu(fitsfile *fptr, const std::string& extname) cons
 
 
 void FitsImageSource::setLayer(int layer) {
-  if (layer < 0 || layer >= m_depth) {
+  if (layer < 0 || layer >= std::max(m_depth, 1)) {
     throw Elements::Exception() << "Trying to access an inexistent data cube layer (" << layer << ") in " << m_filename;
   }
   m_current_layer = layer;

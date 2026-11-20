@@ -102,13 +102,14 @@ public:
     return m_height;
   }
 
-  /// Returns the depth of the image in pixels
-  int getDepth() const {
+  /// Returns the number of layers of a data cube (NAXIS = 3, even with one layer), or 0 if this is not one
+  int getDepth() const override {
     return m_depth;
   }
 
   /**
    * Select a zero-based cube layer; throws if it is outside [0, getDepth()).
+   * A two-dimensional image accepts only layer 0, its one plane.
    * Select the layer before creating buffered views: their cache keys do not include the layer.
    */
   void setLayer(int layer) override;
@@ -163,7 +164,7 @@ private:
 
   int m_width;
   int m_height;
-  int m_depth = 1;
+  int m_depth = 0;
   ImageTile::ImageType m_image_type;
 
   int m_current_layer = 0;
