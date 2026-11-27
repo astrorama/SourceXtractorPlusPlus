@@ -79,6 +79,10 @@ class Dimensions(tuple[int, ...]):
     def empty(cls) -> Dimensions:
         return cls(0, 0)
 
+    def with_axis_order(self, axis_order: AxisOrder) -> Dimensions:
+        """The same extents, indexed in the given order"""
+        return self.__class__(self._width, self._height, self._depth, axis_order)
+
     @property
     def width(self) -> int:
         """Extent of the fastest-varying axis, FITS NAXIS1"""
