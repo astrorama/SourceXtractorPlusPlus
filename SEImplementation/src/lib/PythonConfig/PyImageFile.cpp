@@ -39,34 +39,28 @@ std::vector<std::string> PyImageFile::getImageNames() const {
 }
 
 
-std::shared_ptr<ImageSource> PyImageFile::openImage(const std::string& name) const {
-  return ImageFileReader::create(m_filename)->get(name);
+std::shared_ptr<ImageSource> PyImageFile::openImage(const ImageSelector& selector) const {
+  auto reader = ImageFileReader::create(m_filename);
+
+  if (selector.isName()) {
+    return reader->get(selector.getName());
+  }
+
+  if (selector.isIndex()) {
+    return reader->get(selector.getIndex());
+  }
+
+  return reader->get();
 }
 
 
-std::shared_ptr<ImageSource> PyImageFile::openImage(int index) const {
-  return ImageFileReader::create(m_filename)->get(index);
+std::shared_ptr<const Metadata> PyImageFile::getMetadata(const ImageSelector& selector) const {
+  return openImage(selector)->getMetadata();
 }
 
 
-std::shared_ptr<const Metadata> PyImageFile::getMetadata(const std::string& name) const {
-  return openImage(name)->getMetadata();
-}
-
-
-std::shared_ptr<const Metadata> PyImageFile::getMetadataByIndex(int index) const {
-  return openImage(index)->getMetadata();
-}
-
-
-Dimensions PyImageFile::getDimensions(const std::string& name) const {
-  auto source = openImage(name);
-  return {source->getWidth(), source->getHeight(), source->getDepth()};
-}
-
-
-Dimensions PyImageFile::getDimensionsByIndex(int index) const {
-  auto source = openImage(index);
+Dimensions PyImageFile::getDimensions(const ImageSelector& selector) const {
+  auto source = openImage(selector);
   return {source->getWidth(), source->getHeight(), source->getDepth()};
 }
 

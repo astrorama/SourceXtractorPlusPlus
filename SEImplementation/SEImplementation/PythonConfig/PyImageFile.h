@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "SEFramework/Image/Dimensions.h"
+#include "SEFramework/Image/ImageSelector.h"
 #include "SEFramework/Image/ImageSource.h"
 
 
@@ -62,27 +63,22 @@ public:
    */
   std::vector<std::string> getImageNames() const;
 
-  /// The metadata of one image in the file
-  std::shared_ptr<const Metadata> getMetadata(const std::string& name) const;
-
-  /// As getMetadata(), for the nth image in the file
-  virtual std::shared_ptr<const Metadata> getMetadataByIndex(int index) const;
-
   /**
-   * The dimensions of one image in the file, slowest axis first
+   * The metadata of one image in the file
    *
-   * An ImageSource reports width and height but not how many layers a data
-   * cube has, so a cube cannot be sized through this interface (FIXME).
+   * The image is selected by the name or index, the exact meaning of which is
+   * determined by the image file format, as in the case of
+   * ImageFileReader::get() or, with nothing selected, is the file's first
+   * image.
    */
-  Dimensions getDimensions(const std::string& name) const;
+  virtual std::shared_ptr<const Metadata> getMetadata(const ImageSelector& selector) const;
 
-  /// As getDimensions(), for the nth image in the file
-  virtual Dimensions getDimensionsByIndex(int index) const;
+  /// The dimensions of one image in the file, slowest axis first, selected as by getMetadata()
+  Dimensions getDimensions(const ImageSelector& selector) const;
 
 protected:
   /// Opens the file afresh; readers are cheap and the file pool does the caching
-  std::shared_ptr<ImageSource> openImage(const std::string& name) const;
-  std::shared_ptr<ImageSource> openImage(int index) const;
+  std::shared_ptr<ImageSource> openImage(const ImageSelector& selector) const;
 
 private:
   std::string m_filename;

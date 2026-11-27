@@ -368,8 +368,7 @@ class MeasurementImage(cpp.MeasurementImage, CheckBoostProperties):
             extra.update(fits_file.get_headers(hdu_idx))
             return extra
 
-        meta = cpp.ImageFile(self.file).get_metadata(
-            self.image if self.image is not None else 0)
+        meta = cpp.ImageFile(self.file).get_metadata(self.image)
         return Metadata(meta, extra)
 
     @property
@@ -1068,7 +1067,7 @@ def _fits_hdu_of(fits_file: FitsFile, selector: ImageSelector) -> int:
     """Return the HDU index that a selector names in a FITS file"""
 
     if selector is None:
-        return 0
+        return fits_file.hdu_list[0]
 
     if isinstance(selector, int):
         return selector

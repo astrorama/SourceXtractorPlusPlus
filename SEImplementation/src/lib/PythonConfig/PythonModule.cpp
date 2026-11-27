@@ -114,6 +114,16 @@ ImageSelector selectorFromPython(const bp::object& value) {
 }
 
 
+std::shared_ptr<const Metadata> imageFileMetadata(const PyImageFile& file, const bp::object& selector) {
+  return file.getMetadata(selectorFromPython(selector));
+}
+
+
+Dimensions imageFileDimensions(const PyImageFile& file, const bp::object& selector) {
+  return file.getDimensions(selectorFromPython(selector));
+}
+
+
 /// Hands a vector of strings to Python as a tuple, rather than a Boost wrapper
 struct StringVectorToPython {
   static PyObject* convert(const std::vector<std::string>& strings) {
@@ -273,11 +283,10 @@ BOOST_PYTHON_MODULE(_SourceXtractorPy) {
                   "names of the images in the file, in file order")
     .def_readonly("format", &PyImageFile::getFormat,
                   "name of the file's format, e.g. \"fits\" or \"asdf\"")
-    .def("get_metadata", &PyImageFile::getMetadata, "metadata of the named image")
-    .def("get_metadata", &PyImageFile::getMetadataByIndex, "metadata of the image at this index")
-    .def("get_dimensions", &PyImageFile::getDimensions, "dimensions of the named image")
-    .def("get_dimensions", &PyImageFile::getDimensionsByIndex,
-         "dimensions of the image at this index");
+    .def("get_metadata", &imageFileMetadata, (bp::arg("self"), bp::arg("selector") = bp::object()),
+         "metadata of the selected image, or of the first if none is selected")
+    .def("get_dimensions", &imageFileDimensions, (bp::arg("self"), bp::arg("selector") = bp::object()),
+         "dimensions of the selected image, or of the first if none is selected");
 
   bp::class_<PyFitsFile, bp::bases<PyImageFile>>("FitsFile",
       "A FITS file opened by SourceXtractor++", bp::init<const std::string&>())

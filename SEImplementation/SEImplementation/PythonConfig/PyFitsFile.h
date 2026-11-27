@@ -47,8 +47,11 @@ public:
   /// The dimensions of one HDU, fastest axis first, as FITS reports them
   Dimensions getDimensions(int hdu) const;
 
-  /// As PyImageFile::getMetadataByIndex(), but the index is the absolute HDU
-  std::shared_ptr<const Metadata> getMetadataByIndex(int hdu) const override;
+  /**
+   * As PyImageFile::getMetadata(), but an index is read as the headers of that HDU, so it
+   * need not hold an image
+   */
+  std::shared_ptr<const Metadata> getMetadata(const ImageSelector& selector) const override;
 
 private:
   std::shared_ptr<FitsFile> m_file;

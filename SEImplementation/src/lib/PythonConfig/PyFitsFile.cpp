@@ -42,8 +42,12 @@ Dimensions PyFitsFile::getDimensions(int hdu) const {
 }
 
 
-std::shared_ptr<const Metadata> PyFitsFile::getMetadataByIndex(int hdu) const {
-  return std::make_shared<const MapMetadata>(m_file->getHDUHeaders(hdu+1));
+std::shared_ptr<const Metadata> PyFitsFile::getMetadata(const ImageSelector& selector) const {
+  if (selector.isIndex()) {
+    return std::make_shared<const MapMetadata>(m_file->getHDUHeaders(selector.getIndex() + 1));
+  }
+
+  return PyImageFile::getMetadata(selector);
 }
 
 
