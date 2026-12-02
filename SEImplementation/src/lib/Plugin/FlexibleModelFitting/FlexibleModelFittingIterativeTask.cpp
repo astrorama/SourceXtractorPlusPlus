@@ -20,8 +20,6 @@
 #include "ModelFitting/Engine/DataVsModelResiduals.h"
 #include "ModelFitting/Engine/LeastSquareEngineManager.h"
 
-#include "SEUtils/IsNan.h"
-
 #include "SEImplementation/Image/ImagePsf.h"
 #include "SEImplementation/Image/VectorImageDataVsModelInputTraits.h"
 
@@ -80,7 +78,7 @@ PixelRectangle FlexibleModelFittingIterativeTask::getUnclippedFittingRect(Source
   if (!measurement_frame_rectangle.isValid() || measurement_frame_rectangle.isEmpty()) {
     return PixelRectangle();
   }
-  
+
   ImageCoordinate min_coord = measurement_frame_rectangle.getTopLeft();
   ImageCoordinate max_coord = measurement_frame_rectangle.getBottomRight();
 
@@ -145,7 +143,7 @@ PixelRectangle FlexibleModelFittingIterativeTask::clipFittingRect(PixelRectangle
   if (fitting_rect.getWidth() <= 0 || fitting_rect.getHeight() <= 0) {
     return PixelRectangle();
   }
-  
+
   const auto& frame_info = source.getProperty<MeasurementFrameInfo>(frame_index);
 
   auto min = fitting_rect.getTopLeft();
@@ -367,9 +365,9 @@ std::shared_ptr<VectorImage<SeFloat>> FlexibleModelFittingIterativeTask::createW
 
       const auto original_var = original_variance->getValue(rect.getTopLeft().m_x + x, rect.getTopLeft().m_y + y);
       // Apply the input mask before interpolation or source shot noise can hide bad variance.
-      const bool bad_variance = fastmath_isnan(original_var) || fastmath_isinf(original_var) || original_var <= 0
+      const bool bad_variance = std::isnan(original_var) || std::isinf(original_var) || original_var <= 0
           || original_var >= frame_info.getVarianceThreshold()
-          || fastmath_isnan(back_var) || fastmath_isinf(back_var) || back_var <= 0;
+          || std::isnan(back_var) || std::isinf(back_var) || back_var <= 0;
       // Saturation is defined before background subtraction, in the original image units.
       if (bad_variance) {
         weight->at(x, y) = 0;

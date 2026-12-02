@@ -24,7 +24,6 @@
 #include <iostream>
 #include <numeric>
 
-#include "SEUtils/IsNan.h"
 #include "ModelFitting/Models/FrameModel.h"
 #include "ModelFitting/Parameters/ManualParameter.h"
 #include "SEImplementation/Image/DownSampledImagePsf.h"
@@ -105,8 +104,8 @@ BOOST_AUTO_TEST_CASE(small_psfs_render_point_sources) {
             FrameModel<DownSampledImagePsf, ImageInterfaceTypePtr> model(1, 31, 31, {}, std::move(points), {}, psf);
             auto image = model.getImage();
             for (auto pixel : image->getData()) {
-              BOOST_CHECK(!fastmath_isnan(pixel));
-              BOOST_CHECK(!fastmath_isinf(pixel));
+              BOOST_CHECK(!std::isnan(pixel));
+              BOOST_CHECK(!std::isinf(pixel));
             }
             const auto integral = std::accumulate(image->getData().begin(), image->getData().end(), 0.0);
             BOOST_CHECK_CLOSE(integral, expected, 0.001);
