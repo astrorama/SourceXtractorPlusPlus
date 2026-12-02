@@ -27,15 +27,21 @@
 #include "SEFramework/Image/ImageChunk.h"
 #include "SEFramework/Image/ImageAccessor.h"
 
+#include "ElementsKernel/Export.h"
+
 namespace SourceXtractor {
 
-inline int ReplicateCoordinates(int N, int v) {
+// The coordinate functions are PaddedImage template arguments, so they must
+// not be hidden e.g. by -fvisibility-inlines-hidden; ELEMENTS_EXPORT prevents
+// this. This fixes an ODR violation where each library had its own copies of
+// these functions.
+ELEMENTS_EXPORT inline int ReplicateCoordinates(int N, int v) {
   if (v < 0) return 0;
   if (v > N - 1) return N - 1;
   return v;
 }
 
-inline int ReflectCoordinates(int N, int v) {
+ELEMENTS_EXPORT inline int ReflectCoordinates(int N, int v) {
   if (v >= 0 && v < N) {
     return v;
   }
@@ -52,7 +58,7 @@ inline int ReflectCoordinates(int N, int v) {
   return N - offset - 1;
 }
 
-inline int Reflect101Coordinates(int N, int v) {
+ELEMENTS_EXPORT inline int Reflect101Coordinates(int N, int v) {
   if (v >= 0 && v < N) {
     return v;
   }
@@ -68,7 +74,7 @@ inline int Reflect101Coordinates(int N, int v) {
   return max - offset;
 }
 
-inline int WrapCoordinates(int N, int v) {
+ELEMENTS_EXPORT inline int WrapCoordinates(int N, int v) {
   return (v % N + N) % N;
 }
 
