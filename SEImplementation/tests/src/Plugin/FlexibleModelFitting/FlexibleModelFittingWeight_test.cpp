@@ -21,7 +21,6 @@
 #include <limits>
 #include <numeric>
 
-#include "SEUtils/IsNan.h"
 #include "SEImplementation/Plugin/FlexibleModelFitting/FlexibleModelFitting.h"
 
 #include "SEImplementation/Plugin/Jacobian/Jacobian.h"
@@ -109,8 +108,8 @@ struct FlexibleModelFittingWeightFixture {
     BOOST_CHECK(((result.getFlags() & Flags::MEMORY) != Flags::NONE)
         == (status == ModelFitting::LeastSquareSummary::MEMORY));
     if (failure) {
-      BOOST_CHECK(fastmath_isnan(result.getParameterValue(7)));
-      BOOST_CHECK(fastmath_isnan(result.getParameterSigma(7)));
+      BOOST_CHECK(std::isnan(result.getParameterValue(7)));
+      BOOST_CHECK(std::isnan(result.getParameterSigma(7)));
       BOOST_CHECK_EQUAL(result.getIterations(), 0);
     } else {
       BOOST_CHECK_EQUAL(result.getParameterValue(7), 7);
@@ -233,8 +232,8 @@ struct FlexibleModelFittingWeightFixture {
     task.fitSource(group, *group.begin(), 0, state);
     auto expected = outside ? Flags::OUTSIDE : Flags::INSUFFICIENT_DATA;
     BOOST_CHECK(result.flags == expected);
-    BOOST_CHECK(fastmath_isnan(result.reduced_chi_squared));
-    BOOST_CHECK(fastmath_isnan(result.parameters_sigmas.at(7)));
+    BOOST_CHECK(std::isnan(result.reduced_chi_squared));
+    BOOST_CHECK(std::isnan(result.parameters_sigmas.at(7)));
     BOOST_CHECK(!result.parameters_fitted.at(7));
     // Keep internal guesses for neighbor rendering; final output masks unfitted free parameters.
     BOOST_CHECK_EQUAL(result.parameters_values.at(7), 3);
@@ -391,8 +390,8 @@ BOOST_AUTO_TEST_CASE(skipped_output_has_no_fabricated_constant_or_derived_values
   const auto& result = group.begin()->getProperty<FlexibleModelFitting>();
   BOOST_CHECK((result.getFlags() & Flags::OUTSIDE) != Flags::NONE);
   for (int id : {7, 8}) {
-    BOOST_CHECK(fastmath_isnan(result.getParameterValue(id)));
-    BOOST_CHECK(fastmath_isnan(result.getParameterSigma(id)));
+    BOOST_CHECK(std::isnan(result.getParameterValue(id)));
+    BOOST_CHECK(std::isnan(result.getParameterSigma(id)));
   }
 }
 
