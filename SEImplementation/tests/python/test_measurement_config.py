@@ -4,9 +4,11 @@ Test the image loader functions and `MeasurementConfig` class.
 
 import numpy as np
 import pytest
+from _SourceXtractorPy import Aperture
 from astropy.io import fits
 
 from sourcextractor.config.measurement_config import MeasurementConfig
+from sourcextractor.config.model_fitting import ConstantParameter, DependentParameter
 
 
 @pytest.fixture
@@ -14,27 +16,41 @@ def config():
     return MeasurementConfig()
 
 
-def write_mef(path, n_images, width=4, height=4):
-    """A FITS file with a dataless primary HDU and n_images image extensions"""
-    hdus = [fits.PrimaryHDU()]
-    for i in range(n_images):
-        data = np.full((height, width), float(i + 1), dtype=np.float32)
-        hdus.append(fits.ImageHDU(data, name=f'IMAGE{i}'))
-    fits.HDUList(hdus).writeto(path)
+def ones(*dims):
+    """An image of ones, with its dimensions in FITS order: width, height[, depth]"""
+    return np.ones(dims[::-1], dtype=np.float32)
+
+
+def planes(n, width=4, height=4):
+    """n images of ones, for a MEF where only the number of HDUs matters"""
+    return [ones(width, height)] * n
+
+
+def write_mef(path, *images):
+    """A FITS file with a dataless primary HDU and one image extension per array"""
+    fits.HDUList([fits.PrimaryHDU()] + [fits.ImageHDU(image) for image in images]).writeto(path)
     return str(path)
 
 
 @pytest.fixture
 def single(tmp_path):
-    return write_mef(tmp_path / 'single.fits', 1)
+    return write_mef(tmp_path / 'single.fits', ones(4, 4))
 
 
 @pytest.fixture
 def other_single(tmp_path):
-    return write_mef(tmp_path / 'other_single.fits', 1)
+    return write_mef(tmp_path / 'other_single.fits', ones(4, 4))
 
 
-class TestLoadFitsImages:
+@pytest.fixture(params=['load_fits_image', 'load_fits_data_cube'])
+def three_images(request, tmp_path):
+    """A loader and a file it reads as three measurement images: a MEF or a cube"""
+    if request.param == 'load_fits_image':
+        return request.param, write_mef(tmp_path / 'mef.fits', *planes(3))
+    return request.param, write_mef(tmp_path / 'cube.fits', ones(4, 4, 3))
+
+
+class TestMeasurementConfig:
     def test_list_of_images_without_psfs_or_weights(self, config, single,
                                                     other_single):
         """
@@ -61,22 +77,76 @@ class TestLoadFitsImages:
         group = config.load_fits_images(single)
         assert len(group) == 1
 
-
-class TestLoadFitsImageWeightMismatch:
-    def test_shorter_weight_mef_is_rejected(self, config, tmp_path):
+    @pytest.mark.parametrize('n_weights', [0, 1, 3, 4])
+    def test_weight_hdu_counts(self, config, tmp_path, three_images, n_weights):
         """
-        A weight MEF with fewer image HDUs than the image file used to be
-        zipped silently, dropping the images that had no weight
+        Weights used to be zipped against the images, silently dropping the
+        images past the shorter list
         """
-        image = write_mef(tmp_path / 'image3.fits', 3)
-        weight = write_mef(tmp_path / 'weight2.fits', 2)
+        loader, image = three_images
+        weight = write_mef(tmp_path / 'weight.fits', *planes(n_weights))
+        load = getattr(config, loader)
 
-        with pytest.raises(ValueError, match='weight'):
-            config.load_fits_image(image, weight=weight)
+        if n_weights == 3:
+            assert len(load(image, weight=weight)) == 3
+        else:
+            with pytest.raises(ValueError, match=f'contains {n_weights} image HDU') as excinfo:
+                load(image, weight=weight)
+            message = str(excinfo.value)
+            assert weight in message
+            assert image in message
+            assert '3 measurement image' in message
+            assert not config.measurement_images
 
-    def test_matching_weight_mef_is_accepted(self, config, tmp_path):
-        image = write_mef(tmp_path / 'image3b.fits', 3)
-        weight = write_mef(tmp_path / 'weight3.fits', 3)
+        shared_weight = write_mef(tmp_path / 'shared_weight.fits', ones(4, 4))
+        mef = write_mef(tmp_path / 'image.fits', *planes(3))
+        group = MeasurementConfig().load_fits_image(mef, weight=shared_weight, weight_hdu=1)
+        assert [im.weight_hdu for im in group.images()] == [1, 1, 1]
 
-        group = config.load_fits_image(image, weight=weight)
-        assert len(group) == 3
+    @pytest.mark.parametrize('weight_dims', [(4, 5, 1), (4, 5, 4), (6, 5, 3), (4, 6, 3), (4, 5, 3)])
+    def test_weight_cube_dimensions(self, config, tmp_path, weight_dims):
+        expected = (4, 5, 3)
+        image = write_mef(tmp_path / 'cube.fits', ones(*expected))
+        weight = write_mef(tmp_path / 'weight.fits', ones(4, 5), ones(*weight_dims))
+
+        if weight_dims == expected:
+            group = config.load_fits_data_cube(image, weight=weight, weight_cube_hdu=2)
+            layers = [(im.weight_hdu, im.weight_layer) for im in group.images()]
+            assert layers == [(2, 0), (2, 1), (2, 2)]
+        else:
+            with pytest.raises(ValueError, match='must match') as excinfo:
+                config.load_fits_data_cube(image, weight=weight, weight_cube_hdu=2)
+            message = str(excinfo.value)
+            for detail in (image, weight, '(HDU 2)', str(expected), str(weight_dims)):
+                assert detail in message
+            assert not config.measurement_images
+
+    def test_registers_all_derived_parameters_and_dependencies(self, config):
+        """
+        Only the first parameter of a list used to be registered with model
+        fitting, so the catalog could not look up the others
+        """
+        dependencies = [ConstantParameter(2), ConstantParameter(3)]
+        params = [DependentParameter(lambda value: value * 2, param) for param in dependencies]
+
+        config.add_output_column('derived', params)
+
+        assert config.model_fitting_parameter_columns == [('derived', params)]
+        model_fitting = config.model_fitting
+        assert set(model_fitting.dependent_parameter_dict) == {param.id for param in params}
+        assert set(model_fitting.constant_parameter_dict) == {param.id for param in dependencies}
+
+    def test_invalid_lists_leave_the_column_name_available(self, config):
+        param = ConstantParameter(2)
+        aperture = Aperture([5])
+
+        with pytest.raises(ValueError):
+            config.add_output_column('measurement', [])
+        with pytest.raises(TypeError):
+            config.add_output_column('measurement', [param, aperture])
+        assert not config.model_fitting_parameter_columns
+        assert not config.aperture_columns
+        assert not config.model_fitting.constant_parameter_dict
+
+        config.add_output_column('measurement', aperture)
+        assert config.aperture_columns == [('measurement', [aperture])]
