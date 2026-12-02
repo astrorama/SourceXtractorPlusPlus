@@ -153,7 +153,8 @@ class MeasurementConfig:
             weight_file_list = [weight] * len(image_hdu_list)
 
         image_list = []
-        it = zip(image_hdu_list, psf_file_list, psf_hdu_list, weight_file_list, weight_hdu_list)
+        it = zip(image_hdu_list, psf_file_list, psf_hdu_list, weight_file_list,
+                 weight_hdu_list, strict=True)
         for hdu, psf_file, psf_hdu, weight_file, weight_hdu in it:
             image_list.append(MeasurementImage(image_file, psf_file, weight_file,
                                                image_hdu=hdu, psf_hdu=psf_hdu,
