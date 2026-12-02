@@ -57,7 +57,7 @@ class FitsFile(cpp.FitsFile):
         return d
 
 
-WeightType: TypeAlias = Literal['none', 'background', 'rms', 'variance',  'weight']
+WeightType: TypeAlias = Literal['none', 'background', 'rms', 'variance', 'weight']
 
 
 class CheckBoostProperties:
