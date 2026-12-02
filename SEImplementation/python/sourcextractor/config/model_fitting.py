@@ -681,7 +681,7 @@ class SersicModel(SersicModelBase):
         -------
         str
         """
-        # TODO: These reprs could be generalized so as to avoid writing these
+        # LATER: These reprs could be generalized so as to avoid writing these
         # strings out by hand in every subclass
         if show_params:
             return (f'Sersic[x_coord={self.x_coord}, y_coord={self.y_coord}, flux={self.flux}, '

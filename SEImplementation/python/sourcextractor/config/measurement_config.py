@@ -28,7 +28,7 @@ from .model_fitting import FittableParameter, ModelFitting, ParameterBase
 
 
 OutputColumn: TypeAlias = FittableParameter | cpp.Aperture | list[FittableParameter] | list[cpp.Aperture]
-# TODO: It may be possible to implement a special type just for leaf
+# LATER: It may be possible to implement a special type just for leaf
 # nodes, but in the meantime the is_leaf() requirement is a runtime check
 Target: TypeAlias = MeasurementImage | MeasurementGroup | list[MeasurementImage] | list[MeasurementGroup]
 
@@ -77,7 +77,7 @@ class MeasurementConfig:
             for _, subgroup in image.subgroups():
                 self.add_measurement_image(subgroup)
 
-    # TODO: better typing for kwargs passed through to DataCubeSlice
+    # LATER: better typing for kwargs passed through to DataCubeSlice
     def load_fits_image(self, image: str, psf: str | list[str] | None = None,
                         weight: str | FitsFile | list[FitsFile] | list[str] | None = None,
                         **kwargs: Any) -> ImageGroup:
@@ -164,7 +164,7 @@ class MeasurementConfig:
             self._measurement_images[img.id] = img
         return ImageGroup(images=image_list)
 
-    # TODO: better typing for kwargs passed through to DataCubeSlice
+    # LATER: better typing for kwargs passed through to DataCubeSlice
     def load_fits_images(self, images: str | list[str], psfs: list[str] | None = None,
                          weights: list[str] | None = None, **kwargs: Any) -> ImageGroup:
         """Creates an image group for the given images.
@@ -210,7 +210,7 @@ class MeasurementConfig:
         else:
             return self.load_fits_image(images, psfs, weights, **kwargs)
 
-    # TODO: better typing for kwargs passed through to DataCubeSlice
+    # LATER: better typing for kwargs passed through to DataCubeSlice
     def load_fits_data_cube(self, image: str, psf: str | list[str] | None = None,
                             weight: str | list[FitsFile] | None = None, image_cube_hdu: int = -1,
                             weight_cube_hdu: int = -1, **kwargs: Any) -> ImageGroup:
