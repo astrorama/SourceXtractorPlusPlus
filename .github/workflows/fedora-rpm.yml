@@ -10,10 +10,7 @@ on:
         type: string
         required: false
   push:
-    branches:
-      - develop
-      # Keep this while rehearsing the workflow on the feature branch.
-      - feature/new-ci-build-rpm
+    branches: [develop]
 
 concurrency:
   group: fedora-rpm-${{ github.event_name }}-${{ github.ref }}-${{ inputs.fedora_release }}
