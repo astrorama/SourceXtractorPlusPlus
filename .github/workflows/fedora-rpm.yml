@@ -2,7 +2,12 @@ name: Fedora RPM
 
 on:
   workflow_dispatch:
-  # Remove this trigger after the first GitHub build and before merging.
+    inputs:
+      fedora_release:
+        description: Fedora release number (leave blank to build all supported stable releases)
+        type: string
+        required: false
+  # Temporary trigger for testing the release workflow before merging.
   push:
     branches: [feature/new-ci-build-rpm]
 
@@ -10,10 +15,32 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build RPM for Fedora 44
+  discover:
+    name: Discover supported Fedora releases
     runs-on: ubuntu-24.04
-    container: fedora:44
+    outputs:
+      versions: ${{ steps.matrix.outputs.versions }}
+    steps:
+      - name: Check out release discovery script
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Select Fedora releases
+        id: matrix
+        env:
+          FEDORA_RELEASE: ${{ inputs.fedora_release }}
+        run: python3 .github/scripts/fedora_releases.py >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build RPM for Fedora ${{ matrix.fedora }}
+    needs: discover
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        fedora: ${{ fromJSON(needs.discover.outputs.versions) }}
+    container: fedora:${{ matrix.fedora }}
     steps:
       - name: Install RPM build tools
         run: dnf -y install git python3 rpm-build dnf5-plugins
@@ -38,6 +65,36 @@ jobs:
       - name: Upload the runtime RPM
         uses: actions/upload-artifact@v7
         with:
-          name: sourcextractor-fedora44-x86_64
+          name: sourcextractor-fedora${{ matrix.fedora }}-x86_64
           path: ${{ runner.temp }}/rpmbuild/RPMS/x86_64/sourcextractor++-[0-9]*.rpm
           if-no-files-found: error
+
+  smoke:
+    name: Test installed RPM on Fedora ${{ matrix.fedora }}
+    needs: [discover, build]
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        fedora: ${{ fromJSON(needs.discover.outputs.versions) }}
+    container: fedora:${{ matrix.fedora }}
+    steps:
+      - name: Check out the smoke test
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Download the runtime RPM
+        uses: actions/download-artifact@v8
+        with:
+          name: sourcextractor-fedora${{ matrix.fedora }}-x86_64
+          path: ${{ runner.temp }}/rpm
+
+      - name: Install and test the RPM
+        run: |
+          set -- "$RUNNER_TEMP"/rpm/sourcextractor++-[0-9]*.rpm
+          test "$#" -eq 1
+          test -f "$1"
+          dnf -y install "$1"
+          rpm -V sourcextractor++
+          python3 packaging/fedora/smoke-test.py
