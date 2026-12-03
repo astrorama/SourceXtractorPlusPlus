@@ -24,7 +24,9 @@ jobs:
           persist-credentials: false
 
       - name: Build and test the RPM
-        run: bash packaging/fedora/build-rpm.sh "$RUNNER_TEMP/rpmbuild"
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          bash packaging/fedora/build-rpm.sh "$RUNNER_TEMP/rpmbuild"
 
       - name: Inspect the runtime RPM
         run: |
