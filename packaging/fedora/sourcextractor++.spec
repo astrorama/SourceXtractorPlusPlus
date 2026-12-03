@@ -8,11 +8,11 @@
 
 Name:           sourcextractor++
 Version:        %{sourcextractor_version}
-Release:        1%{?dist}
+Release:        %{sourcextractor_rpm_release}%{?dist}
 Summary:        Extract catalogs of sources from astronomical images
 License:        LGPL-3.0-or-later
 URL:            %{source_base}/SourceXtractorPlusPlus
-Source0:        %{url}/archive/refs/tags/%{version}.tar.gz#/SourceXtractorPlusPlus.tar.gz
+Source0:        %{url}/archive/%{sourcextractor_revision}.tar.gz#/SourceXtractorPlusPlus.tar.gz
 Source1:        %{source_base}/Elements/archive/refs/tags/%{elements_version}.tar.gz#/Elements.tar.gz
 Source2:        %{source_base}/Alexandria/archive/refs/tags/%{alexandria_version}.tar.gz#/Alexandria.tar.gz
 Patch0:         boost-compat.patch

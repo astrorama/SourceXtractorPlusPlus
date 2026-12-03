@@ -1,15 +1,23 @@
 name: Fedora RPM
 
 on:
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       fedora_release:
         description: Fedora release number (leave blank to build all supported stable releases)
         type: string
         required: false
-  # Temporary trigger for testing the release workflow before merging.
   push:
-    branches: [feature/new-ci-build-rpm]
+    branches:
+      - develop
+      # Keep this while rehearsing the workflow on the feature branch.
+      - feature/new-ci-build-rpm
+
+concurrency:
+  group: fedora-rpm-${{ github.event_name }}-${{ github.ref }}-${{ inputs.fedora_release }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
 
 permissions:
   contents: read
@@ -20,6 +28,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       versions: ${{ steps.matrix.outputs.versions }}
+      artifact_suffix: ${{ steps.artifact.outputs.suffix }}
     steps:
       - name: Check out release discovery script
         uses: actions/checkout@v6
@@ -31,6 +40,15 @@ jobs:
         env:
           FEDORA_RELEASE: ${{ inputs.fedora_release }}
         run: python3 .github/scripts/fedora_releases.py >> "$GITHUB_OUTPUT"
+
+      - name: Set the RPM artifact suffix
+        id: artifact
+        run: |
+          suffix=
+          if [ "$GITHUB_EVENT_NAME" != release ]; then
+            suffix="-git$(git rev-parse --short=12 HEAD)"
+          fi
+          printf 'suffix=%s\n' "$suffix" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build RPM for Fedora ${{ matrix.fedora }}
@@ -51,6 +69,9 @@ jobs:
           persist-credentials: false
 
       - name: Build and test the RPM
+        env:
+          RPM_SNAPSHOT_RUN: ${{ github.event_name != 'release' && github.run_number || '' }}
+          RPM_SNAPSHOT_ATTEMPT: ${{ github.run_attempt }}
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           bash packaging/fedora/build-rpm.sh "$RUNNER_TEMP/rpmbuild"
@@ -65,7 +86,7 @@ jobs:
       - name: Upload the runtime RPM
         uses: actions/upload-artifact@v7
         with:
-          name: sourcextractor-fedora${{ matrix.fedora }}-x86_64
+          name: sourcextractor-fedora${{ matrix.fedora }}-x86_64${{ needs.discover.outputs.artifact_suffix }}
           path: ${{ runner.temp }}/rpmbuild/RPMS/x86_64/sourcextractor++-[0-9]*.rpm
           if-no-files-found: error
 
@@ -87,7 +108,7 @@ jobs:
       - name: Download the runtime RPM
         uses: actions/download-artifact@v8
         with:
-          name: sourcextractor-fedora${{ matrix.fedora }}-x86_64
+          name: sourcextractor-fedora${{ matrix.fedora }}-x86_64${{ needs.discover.outputs.artifact_suffix }}
           path: ${{ runner.temp }}/rpm
 
       - name: Install and test the RPM
@@ -98,3 +119,30 @@ jobs:
           dnf -y install "$1"
           rpm -V sourcextractor++
           python3 packaging/fedora/smoke-test.py
+
+  publish:
+    name: Attach tested RPMs to the GitHub Release
+    if: github.event_name == 'release'
+    needs: [discover, smoke]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the release upload script
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Download the tested RPMs
+        uses: actions/download-artifact@v8
+        with:
+          pattern: sourcextractor-fedora*-x86_64
+          path: ${{ runner.temp }}/rpm
+          merge-multiple: true
+
+      - name: Upload release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ github.event.release.id }}
+          FEDORA_VERSIONS: ${{ needs.discover.outputs.versions }}
+        run: python3 packaging/fedora/publish-rpms.py "$RUNNER_TEMP/rpm"

@@ -5,6 +5,15 @@ set -euo pipefail
 repo=$(cd -- "$(dirname -- "$0")/../.." && pwd)
 revision=$(git -C "$repo" rev-parse HEAD)
 topdir=$(realpath -m "${1:?Usage: build-rpm.sh RPM_TOPDIR}")
+rpm_release=1
+if [[ -n ${RPM_SNAPSHOT_RUN:-} ]]; then
+  attempt=${RPM_SNAPSHOT_ATTEMPT:-1}
+  if [[ ! $RPM_SNAPSHOT_RUN =~ ^[1-9][0-9]*$ || ! $attempt =~ ^[1-9][0-9]*$ ]]; then
+    printf '%s\n' 'The RPM snapshot run number and attempt must be positive integers' >&2
+    exit 1
+  fi
+  rpm_release="0.$RPM_SNAPSHOT_RUN.$attempt.git$(git -C "$repo" rev-parse --short=12 "$revision")"
+fi
 mkdir -p "$topdir/SOURCES"
 
 dependency_version() {
@@ -40,6 +49,7 @@ git -C "$repo" archive --prefix=SourceXtractorPlusPlus/ \
 spec="$repo/packaging/fedora/sourcextractor++.spec"
 cp "$repo/packaging/fedora/boost-compat.patch" "$topdir/SOURCES/"
 defines=(--define "_topdir $topdir" --define "sourcextractor_version $version"
+  --define "sourcextractor_revision $revision" --define "sourcextractor_rpm_release $rpm_release"
   --define "alexandria_version $alexandria" --define "elements_version $elements")
 dnf -y builddep "${defines[@]}" "$spec"
 rpmbuild -ba "${defines[@]}" "$spec"
