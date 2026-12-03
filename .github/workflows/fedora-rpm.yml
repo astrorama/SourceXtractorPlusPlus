@@ -1,0 +1,38 @@
+name: Fedora RPM
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build RPM for Fedora 44
+    runs-on: ubuntu-24.04
+    container: fedora:44
+    steps:
+      - name: Install RPM build tools
+        run: dnf -y install git python3 rpm-build dnf5-plugins
+
+      - name: Check out SourceXtractor++
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Build and test the RPM
+        run: bash packaging/fedora/build-rpm.sh "$RUNNER_TEMP/rpmbuild"
+
+      - name: Inspect the runtime RPM
+        run: |
+          set -- "$RUNNER_TEMP"/rpmbuild/RPMS/x86_64/sourcextractor++-[0-9]*.rpm
+          test "$#" -eq 1
+          rpm -qpl "$1"
+          rpm -qpR "$1"
+
+      - name: Upload the runtime RPM
+        uses: actions/upload-artifact@v7
+        with:
+          name: sourcextractor-fedora44-x86_64
+          path: ${{ runner.temp }}/rpmbuild/RPMS/x86_64/sourcextractor++-[0-9]*.rpm
+          if-no-files-found: error
