@@ -2,6 +2,9 @@ name: Fedora RPM
 
 on:
   workflow_dispatch:
+  # Remove this trigger after the first GitHub build and before merging.
+  push:
+    branches: [feature/new-ci-build-rpm]
 
 permissions:
   contents: read
