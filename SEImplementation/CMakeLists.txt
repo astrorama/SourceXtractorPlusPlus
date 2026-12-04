@@ -213,6 +213,12 @@ elements_add_unit_test(LockedWriteableImage_test tests/src/Image/LockedWriteable
 elements_add_unit_test(ImagePsf_test tests/src/Image/ImagePsf_test.cpp
                      LINK_LIBRARIES SEImplementation
                      TYPE Boost)
+elements_add_unit_test(SpreadModel_test tests/src/Plugin/SpreadModel/SpreadModel_test.cpp
+                     LINK_LIBRARIES SEImplementation
+                     TYPE Boost)
+elements_add_unit_test(SpreadModelPerFrame_test tests/src/Plugin/SpreadModel/SpreadModelPerFrame_test.cpp
+                     LINK_LIBRARIES SEImplementation
+                     TYPE Boost)
 elements_add_unit_test(ImageInterfaceTraits_test tests/src/Image/ImageInterfaceTraits_test.cpp
                      LINK_LIBRARIES SEImplementation
                      TYPE Boost)

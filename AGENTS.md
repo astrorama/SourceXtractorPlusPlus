@@ -11,7 +11,8 @@ Run the following commands from the repository root as needed:
 - `make install` — install the build products.
 - `make tests` — build and run the tests.
 
-Add Python unit tests as `test_*.py` files in `<Module>/tests/python/` (for example,
+Write Python unit tests in pytest style. Put all unit tests for each Python module
+in one `test_*.py` file under `<Module>/tests/python/` (for example,
 `SEImplementation/tests/python/`). Elements registers them through the module's
 `elements_install_python_modules()` call. For an existing build, run `make configure`
 after adding a test file, then run `make tests`.
