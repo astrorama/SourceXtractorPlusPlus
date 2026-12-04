@@ -5,7 +5,8 @@
 
 The next generation SExtractor.
 
-Documentation: https://astrorama.github.io/SourceXtractorPlusPlus/
+[Current release documentation](https://astrorama.github.io/SourceXtractorPlusPlus/) ·
+[Development documentation](https://astrorama.github.io/SourceXtractorPlusPlus/develop/)
 
 # Installation
 
