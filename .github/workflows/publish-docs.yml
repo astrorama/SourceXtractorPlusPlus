@@ -1,0 +1,114 @@
+name: Publish documentation
+
+on:
+  push:
+    branches: [master, develop]
+    paths:
+      - 'doc/**'
+      - 'SEImplementation/python/**'
+      - 'CMakeLists.txt'
+      - '.github/workflows/publish-docs.yml'
+  pull_request:
+    branches: [master, develop]
+    paths:
+      - '.github/workflows/publish-docs.yml'
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Publish the assembled site to GitHub Pages
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-docs-${{ github.event_name == 'pull_request' && github.ref || 'site' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Assemble documentation site
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out master
+        uses: actions/checkout@v6
+        with:
+          ref: refs/heads/master
+          path: sources/master
+          persist-credentials: false
+
+      - name: Check out develop
+        uses: actions/checkout@v6
+        with:
+          ref: refs/heads/develop
+          path: sources/develop
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Install the documentation toolchain from develop
+        run: python -m pip install -r sources/develop/doc/requirements.txt
+
+      - name: Build the master and develop manuals
+        shell: bash
+        run: |
+          version_pattern='s/^[[:blank:]]*elements_project\(SourceXtractorPlusPlus[[:blank:]]+([^[:space:])]+).*/\1/p'
+          for branch in master develop; do
+            source_dir="sources/$branch"
+            version=$(sed -nE "$version_pattern" "$source_dir/CMakeLists.txt")
+            if [[ ! "$version" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+              echo "Could not read the SourceXtractor++ version from $source_dir/CMakeLists.txt" >&2
+              exit 1
+            fi
+            if [[ "$branch" == develop ]]; then
+              version="$version-dev"
+            fi
+            make -C "$source_dir/doc" html "SPHINXOPTS=-D version=$version -D release=$version"
+          done
+          mkdir site
+          cp -a sources/master/doc/build/html/. site/
+          cp -a sources/develop/doc/build/html site/develop
+
+      - name: Add archived release manuals
+        shell: bash
+        env:
+          # The archive contains the existing 1.0 through 1.1.0 release snapshots.
+          ARCHIVE_RELEASE: https://github.com/astrorama/SourceXtractorPlusPlus/releases/download/1.1.0
+          ARCHIVE_SHA256: 736bf88e396beb2aff1360ae25c6016b15b492624706aeac6b8685a7b38b65d8
+        run: |
+          archive="$RUNNER_TEMP/sourcextractor-docs-archive-v1.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 \
+            "$ARCHIVE_RELEASE/${archive##*/}" --output "$archive"
+          printf '%s  %s\n' "$ARCHIVE_SHA256" "$archive" | sha256sum --check
+          tar --extract --gzip --file "$archive" --directory site
+          for path in . develop 1.0 1.0.1 1.0.2 1.0.3 1.1.0; do
+            test -s "site/$path/index.html"
+          done
+
+      - name: Upload the site artifact
+        uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: >-
+      github.repository == 'astrorama/SourceXtractorPlusPlus' &&
+      (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop') &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy))
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy the site artifact
+        id: deployment
+        uses: actions/deploy-pages@v5.0.1
