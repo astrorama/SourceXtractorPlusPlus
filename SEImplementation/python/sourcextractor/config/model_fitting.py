@@ -745,11 +745,14 @@ class ComputeGraphModel(CoordinateModelBase):
         Dictionary of custom parameters for the ONNX model
     """
 
-    def __init__(self, models, x_coord, y_coord, flux, params={}):
+    def __init__(self, models, x_coord, y_coord, flux, params=None):
         """
         Constructor.
         """
         CoordinateModelBase.__init__(self, x_coord, y_coord, flux)
+
+        # Convert and remove reserved entries only in this model's dictionary.
+        params = dict(params) if params is not None else {}
 
         ratio_name = "_aspect_ratio"
         angle_name = "_angle"
@@ -1061,7 +1064,8 @@ class ModelFitting:
         self.params_dict = {"max_iterations": 200, "modified_chi_squared_scale": 10, "engine": "",
                             "use_iterative_fitting": True, "meta_iterations": 5,
                             "deblend_factor": 0.95, "meta_iteration_stop": 0.0001,
-                            "window_type": WindowType.RECTANGLE, "ellipse_scale": 3.0
+                            "window_type": WindowType.RECTANGLE, "ellipse_scale": 3.0,
+                            "show_fitting_areas": False
                             }
 
     def _set_model_to_frames(self, group, model):
@@ -1254,6 +1258,17 @@ class ModelFitting:
 
         """
         self.params_dict["ellipse_scale"] = ellipse_scale
+
+    def set_show_fitting_areas(self, show_fitting_areas):
+        """
+        Parameters
+        ----------
+
+        show_fitting_areas : bool
+            Specify whether to output the model fitting windows.
+
+        """
+        self.params_dict["show_fitting_areas"] = show_fitting_areas
 
 
 def print_model_fitting_info(group, show_params=False, prefix='', file=sys.stderr):

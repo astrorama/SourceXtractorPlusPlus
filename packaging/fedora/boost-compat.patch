@@ -1,0 +1,58 @@
+Support Boost 1.90 headers on Fedora.
+
+--- a/Alexandria/Table/src/lib/Row.cpp
++++ b/Alexandria/Table/src/lib/Row.cpp
+@@ -33,4 +33,5 @@
+ using boost::units::detail::demangle;
+ #else
++#include <boost/core/demangle.hpp>
+ using boost::core::demangle;
+ #endif
+--- a/Alexandria/Pyston/src/lib/Module.cpp
++++ b/Alexandria/Pyston/src/lib/Module.cpp
+@@ -31,4 +31,5 @@
+ using boost::units::detail::demangle;
+ #else
++#include <boost/core/demangle.hpp>
+ using boost::core::demangle;
+ #endif
+--- a/Alexandria/Pyston/Pyston/Graph/Cast.h
++++ b/Alexandria/Pyston/Pyston/Graph/Cast.h
+@@ -26,4 +26,5 @@
+ using boost::units::detail::demangle;
+ #else
++#include <boost/core/demangle.hpp>
+ using boost::core::demangle;
+ #endif
+--- a/SourceXtractorPlusPlus/SEBenchmarks/src/program/BenchBackgroundConvolution.cpp
++++ b/SourceXtractorPlusPlus/SEBenchmarks/src/program/BenchBackgroundConvolution.cpp
+@@ -39,4 +39,5 @@
+ using boost::units::detail::demangle;
+ #else
++#include <boost/core/demangle.hpp>
+ using boost::core::demangle;
+ #endif
+--- a/SourceXtractorPlusPlus/SEBenchmarks/src/program/BenchConvolution.cpp
++++ b/SourceXtractorPlusPlus/SEBenchmarks/src/program/BenchConvolution.cpp
+@@ -42,4 +42,5 @@
+ using boost::units::detail::demangle;
+ #else
++#include <boost/core/demangle.hpp>
+ using boost::core::demangle;
+ #endif
+--- a/SourceXtractorPlusPlus/SEMain/src/lib/ProgressNCurses.cpp
++++ b/SourceXtractorPlusPlus/SEMain/src/lib/ProgressNCurses.cpp
+@@ -20,5 +20,4 @@
+ #include <poll.h>
+ #include <semaphore.h>
+-#include <ncurses.h>
+ #include <fcntl.h>
+ #include <readline/readline.h>
+@@ -30,4 +29,7 @@
+ #include <boost/algorithm/string/trim.hpp>
+ #include <boost/thread.hpp>
++
++// ncurses defines timeout as a macro, which conflicts with Boost.Atomic.
++#include <ncurses.h>
+ 
+ 
