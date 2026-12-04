@@ -31,15 +31,16 @@ As of version 0.16, |SourceXtractor++| scales reasonably well up to 30 cores.
 Obtaining |SourceXtractor++|
 ============================
 
+From Fedora or EPEL repositories
+--------------------------------
+
 .. only:: latex
 
-  From Fedora or EPEL repositories |rawhide_release_png|
-  ------------------------------------------------------
+  |rawhide_release_png|
 
 .. only:: not latex
 
-  From Fedora or EPEL repositories |rawhide_release_svg|
-  ------------------------------------------------------
+  |rawhide_release_svg|
 
 |SourceXtractor++| is available in `Fedora <https://src.fedoraproject.org/rpms/sourcextractor++>`_
 30 and greater, and in EPEL 7 as well. On those platforms, you can use your
@@ -49,15 +50,16 @@ package manager to install in the usual way:
 
   # dnf install sourcextractor++
 
+From Anaconda Cloud
+-------------------
+
 .. only:: latex
 
-  From Anaconda Cloud |anaconda_release_png|
-  ------------------------------------------
+  |anaconda_release_png|
 
 .. only:: not latex
 
-  From Anaconda Cloud |anaconda_release_svg|
-  ------------------------------------------
+  |anaconda_release_svg|
 
 |SourceXtractor++| is also available for Linux and MacOS via Anaconda cloud.
 You can install it as follows:
@@ -80,15 +82,16 @@ It is recommended to install |SourceXtractor++| into its own
 `environment <https://docs.conda.io/projects/conda/en/latest/user-guide/tasks/manage-environments.html>`_
 to avoid dependency conflicts.
 
+From Sources
+------------
+
 .. only:: latex
 
-  From Sources |github_release_png|
-  ---------------------------------
+  |github_release_png|
 
 .. only:: not latex
 
-  From Sources |github_release_svg|
-  ---------------------------------
+  |github_release_svg|
 
 
 The source package may be downloaded from the official `GitHub repository <https://github.com/astrorama/SourceXtractorPlusPlus>`_.

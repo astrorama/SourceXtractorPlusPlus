@@ -1,5 +1,3 @@
-CMAKE_MINIMUM_REQUIRED(VERSION 2.8.5)
-
 #===============================================================================
 # Load elements_subdir macro here
 # Examples:
@@ -33,8 +31,7 @@ elements_depends_on_subdirs(Pyston)
 
 find_package(PythonInterp ${PYTHON_EXPLICIT_VERSION} REQUIRED)
 find_package(PythonLibs ${PYTHON_EXPLICIT_VERSION} REQUIRED)
-find_package(BoostPython ${PYTHON_EXPLICIT_VERSION})
-find_package(Boost 1.53 REQUIRED)
+find_package(Boost 1.53 REQUIRED COMPONENTS python${PYTHON_VERSION_MAJOR}${PYTHON_VERSION_MINOR})
 find_package(OnnxRuntime)
 find_package(Log4CPP REQUIRED)
 
@@ -101,10 +98,10 @@ elements_add_library(SEImplementation
             LINK_LIBRARIES
               ElementsKernel Configuration Table
               SEUtils SEFramework ModelFitting
-              BoostPython PythonLibs PythonInterp
+              PythonLibs PythonInterp
               Pyston
               ${OPT_LIBRARIES}
-            INCLUDE_DIRS ${BoostPython_INCLUDE_DIRS} ${PYTHON_INCLUDE_DIRS} ${OPT_INCLUDES}
+            INCLUDE_DIRS ${PYTHON_INCLUDE_DIRS} ${OPT_INCLUDES}
             PUBLIC_HEADERS SEImplementation)
 
 #===============================================================================
@@ -144,6 +141,12 @@ elements_add_unit_test(ReplaceUndefImage_test tests/src/Background/ReplaceUndefI
 elements_add_unit_test(PixelCentroid_test tests/src/Plugin/PixelCentroid/PixelCentroid_test.cpp
                      LINK_LIBRARIES SEImplementation
                      TYPE Boost)
+elements_add_unit_test(ErrorEllipse_test tests/src/Plugin/ErrorEllipse/ErrorEllipse_test.cpp
+                     LINK_LIBRARIES SEImplementation
+                     TYPE Boost)
+elements_add_unit_test(ShapeParameters_test tests/src/Plugin/ShapeParameters/ShapeParameters_test.cpp
+                     LINK_LIBRARIES SEImplementation
+                     TYPE Boost)
 elements_add_unit_test(DetectionFramePixelValues_test tests/src/Plugin/DetectionFramePixelValues/DetectionFramePixelValues_test.cpp
                      LINK_LIBRARIES SEImplementation
                      TYPE Boost)
@@ -180,6 +183,9 @@ elements_add_unit_test(GrowthCurve_test tests/src/Plugin/GrowthCurve/GrowthCurve
 elements_add_unit_test(AperturePhotometry_test tests/src/Plugin/AperturePhotometry/AperturePhotometry_test.cpp
                      LINK_LIBRARIES SEImplementation
                      TYPE Boost)
+elements_add_unit_test(VignetSourceTask_test tests/src/Plugin/Vignet/VignetSourceTask_test.cpp
+                     LINK_LIBRARIES SEImplementation
+                     TYPE Boost)
 elements_add_unit_test(IsophotalFlux_test tests/src/Plugin/IsophotalFlux/IsophotalFlux_test.cpp
                      LINK_LIBRARIES SEImplementation
                      TYPE Boost)
@@ -190,11 +196,18 @@ elements_add_unit_test(JacobianSource_test tests/src/Plugin/Jacobian/JacobianSou
 		             LINK_LIBRARIES SEImplementation
 		             TYPE Boost)
 if (NOT WITHOUT_MODELFITTING)
+elements_add_unit_test(FlexibleModelFittingWeight_test
+                     tests/src/Plugin/FlexibleModelFitting/FlexibleModelFittingWeight_test.cpp
+                     LINK_LIBRARIES SEImplementation
+                     TYPE Boost)
 elements_add_unit_test(MoffatModelFitting_test tests/src/Plugin/MoffatModelFitting/MoffatModelFitting_test.cpp
                      LINK_LIBRARIES SEImplementation
                      TYPE Boost)
 endif()
 elements_add_unit_test(PsfTask_test tests/src/Plugin/Psf/PsfTask_test.cpp
+                     LINK_LIBRARIES SEImplementation
+                     TYPE Boost)
+elements_add_unit_test(LockedWriteableImage_test tests/src/Image/LockedWriteableImage_test.cpp
                      LINK_LIBRARIES SEImplementation
                      TYPE Boost)
 elements_add_unit_test(ImagePsf_test tests/src/Image/ImagePsf_test.cpp

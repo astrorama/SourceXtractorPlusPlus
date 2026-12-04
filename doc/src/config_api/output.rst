@@ -1,8 +1,7 @@
-:mod:`output`
-=============
+Output columns
+==============
 
-.. automodule:: config.output
-   :members:
-   :inherited-members:
-   :show-inheritance:
+.. autofunction:: config.add_output_column
+
+.. autofunction:: config.print_output_columns
 
