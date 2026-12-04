@@ -34,7 +34,6 @@ public:
 
   void reportConfigDependencies(Euclid::Configuration::ConfigManager& manager) const override;
   void configure(Euclid::Configuration::ConfigManager& manager) override;
-  void registerPropertyInstances(OutputRegistry& registry) override;
 
 private:
   std::vector<int> m_measurement_frames;

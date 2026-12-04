@@ -20,7 +20,7 @@
 #include <utility>
 #include <vector>
 #include "SEImplementation/Image/DownSampledImagePsf.h"
-#include "SEImplementation/Plugin/SpreadModel/SpreadModel.h"
+#include "SEImplementation/Plugin/SpreadModel/SpreadModelPerFrame.h"
 
 namespace SourceXtractor {
 
@@ -49,9 +49,9 @@ public:
    * Fit sufficiency and coverage checks belong to the caller, not this algebraic helper.
    * Variances are in squared image units. Invalid inputs/denominators produce NaN results.
    */
-  static SpreadModel computeSpread(const VectorImage<SeFloat>& point, const VectorImage<SeFloat>& exponential,
-                                  const VectorImage<SeFloat>& data, const std::vector<double>& variance,
-                                  const std::vector<bool>& valid);
+  static SpreadModelPerFrame computeSpread(const VectorImage<SeFloat>& point, const VectorImage<SeFloat>& exponential,
+                                           const VectorImage<SeFloat>& data, const std::vector<double>& variance,
+                                           const std::vector<bool>& valid);
 };
 
 } // namespace SourceXtractor

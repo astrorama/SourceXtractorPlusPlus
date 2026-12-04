@@ -17,38 +17,43 @@
 #ifndef _SEIMPLEMENTATION_PLUGIN_SPREADMODEL_SPREADMODEL_H_
 #define _SEIMPLEMENTATION_PLUGIN_SPREADMODEL_SPREADMODEL_H_
 
-#include "SEUtils/Types.h"
+#include <utility>
+
+#include "NdArray/NdArray.h"
 #include "SEFramework/Property/Property.h"
 
 namespace SourceXtractor {
 
-/**
- * @brief Spread-model value and uncertainty for one measurement frame.
- * @details The property index is the measurement frame ID.
- * Both quantities are dimensionless. Rejected frames store NaN for both fields.
- * The uncertainty propagates pixel noise with the fitted templates held fixed.
+/** Inverse-variance combination of valid per-frame spread measurements.
+ * The error assumes independent frames; reduced chi-square diagnoses disagreement
+ * without inflating the error or rejecting outliers. Undefined quantities are NaN.
+ * The per-frame arrays follow measurement configuration order and retain NaN
+ * entries for rejected frames.
  */
 class SpreadModel : public Property {
 public:
+  using FrameArray = Euclid::NdArray::NdArray<double>;
 
-  SpreadModel(SeFloat spread_model, SeFloat spread_model_error)
-    : m_spread_model(spread_model), m_spread_model_error(spread_model_error) {}
+  SpreadModel(double value, double error, unsigned int n_frames, double reduced_chi_squared,
+              FrameArray per_frame, FrameArray per_frame_errors)
+      : m_value(value), m_error(error), m_n_frames(n_frames), m_reduced_chi_squared(reduced_chi_squared),
+        m_per_frame(std::move(per_frame)), m_per_frame_errors(std::move(per_frame_errors)) {}
 
-  virtual ~SpreadModel() = default;
-
-  SeFloat getSpreadModel() const {
-    return m_spread_model;
-  }
-
-  SeFloat getSpreadModelError() const {
-    return m_spread_model_error;
-  }
+  double getSpreadModel() const { return m_value; }
+  double getSpreadModelError() const { return m_error; }
+  unsigned int getNFrames() const { return m_n_frames; }
+  double getReducedChiSquared() const { return m_reduced_chi_squared; }
+  const FrameArray& getPerFrame() const { return m_per_frame; }
+  const FrameArray& getPerFrameErrors() const { return m_per_frame_errors; }
 
 private:
-  SeFloat m_spread_model;
-  SeFloat m_spread_model_error;
+  double m_value;
+  double m_error;
+  unsigned int m_n_frames;
+  double m_reduced_chi_squared;
+  FrameArray m_per_frame;
+  FrameArray m_per_frame_errors;
 };
 
-}
-
-#endif /* _SEIMPLEMENTATION_PLUGIN_SPREADMODEL_SPREADMODEL_H_ */
+} // namespace SourceXtractor
+#endif

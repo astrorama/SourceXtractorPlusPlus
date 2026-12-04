@@ -15,15 +15,13 @@
  * along with this library; if not, write to the Free Software Foundation, Inc.,
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
-#ifndef _SEIMPLEMENTATION_SPREADMODELALT_FIT_H_
-#define _SEIMPLEMENTATION_SPREADMODELALT_FIT_H_
-
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
 #include "AlexandriaKernel/memory_tools.h"
 
+#include "ModelFitting/Engine/AsinhChiSquareComparator.h"
 #include "ModelFitting/Engine/DataVsModelResiduals.h"
 #include "ModelFitting/Engine/EngineParameterManager.h"
 #include "ModelFitting/Engine/LeastSquareEngineManager.h"
@@ -47,21 +45,21 @@
 #include "SEImplementation/Plugin/PixelCentroid/PixelCentroid.h"
 #include "SEImplementation/Plugin/ReferenceCoordinates/ReferenceCoordinates.h"
 
-#include "SEImplementation/Plugin/SpreadModelAlt/SpreadModelAlt.h"
-#include "SEImplementation/Plugin/SpreadModelAlt/SpreadModelAltUtils.h"
+#include "SEImplementation/Plugin/SpreadModel/SpreadModelPerFrame.h"
+#include "SEImplementation/Plugin/SpreadModel/SpreadModelPerFrameTask.h"
+#include "SEImplementation/Plugin/SpreadModel/SpreadModelUtils.h"
 #include "SEUtils/IsNan.h"
 
 #include "SEImplementation/Image/DownSampledImagePsf.h"
 
 #include "SEImplementation/Plugin/SourcePsf/SourcePsfProperty.h"
 
-#include "ModelFitting/Engine/AsinhChiSquareComparator.h"
-
 namespace SourceXtractor {
-namespace SpreadModelAltFit {
 
 using namespace ModelFitting;
 using Euclid::make_unique;
+
+namespace {
 
 struct SourceModel {
   std::shared_ptr<EngineParameter> dx, dy;
@@ -94,7 +92,7 @@ struct SourceModel {
   PointModel createPointModelForFrame(
       const std::shared_ptr<CoordinateSystem> &reference_coordinates,
       const std::shared_ptr<CoordinateSystem> &frame_coordinates,
-      PixelCoordinate offset, std::shared_ptr<BasicParameter> amplitude = nullptr) {
+      PixelCoordinate offset) {
 
     auto frame_x = createDependentParameter(
         [reference_coordinates, frame_coordinates, offset](double x, double y) {
@@ -116,19 +114,19 @@ struct SourceModel {
         },
         x, y);
 
-    return PointModel(frame_x, frame_y, amplitude ? amplitude : flux);
+    return PointModel(frame_x, frame_y, flux);
   }
 
 
 };
 
-inline bool finite(double value) {
+bool finite(double value) {
   return !fastmath_isnan(value) && !fastmath_isinf(value);
 }
 
-inline SpreadModelAlt invalidResult() {
+SpreadModelPerFrame invalidResult() {
   const auto nan = std::numeric_limits<SeFloat>::quiet_NaN();
-  return SpreadModelAlt(nan, nan);
+  return SpreadModelPerFrame(nan, nan);
 }
 
 // Keep the mask and noise variances alongside the fit inputs for the final statistic.
@@ -140,7 +138,7 @@ struct FitStamp {
   std::size_t valid_pixels = 0;
 };
 
-inline double pixelVariance(SeFloat pixel_value, SeFloat background_variance, const MeasurementFrameInfo& info) {
+double pixelVariance(SeFloat pixel_value, SeFloat background_variance, const MeasurementFrameInfo& info) {
   const SeFloat gain = info.getGain();
   if (!(finite(pixel_value) && finite(background_variance) && background_variance > 0 &&
         background_variance <= info.getVarianceThreshold())) {
@@ -151,7 +149,7 @@ inline double pixelVariance(SeFloat pixel_value, SeFloat background_variance, co
   return finite(variance) && variance > 0 ? variance : 0;
 }
 
-inline FitStamp prepareFitStamp(const MeasurementFrameImages& images, const MeasurementFrameInfo& info,
+FitStamp prepareFitStamp(const MeasurementFrameImages& images, const MeasurementFrameInfo& info,
                          PixelCoordinate offset, std::size_t width, std::size_t height) {
   FitStamp stamp;
   stamp.image = VectorImage<SeFloat>::create(images.getImageChunk(
@@ -190,7 +188,7 @@ inline FitStamp prepareFitStamp(const MeasurementFrameImages& images, const Meas
   return stamp;
 }
 
-inline bool centreInFrame(const PointModel& point, PixelCoordinate offset, const MeasurementFrameInfo& info) {
+bool centreInFrame(const PointModel& point, PixelCoordinate offset, const MeasurementFrameInfo& info) {
   // Model coordinates have pixel centres at half integers. Restore the
   // full-frame coordinates and test against pixel edges, not stamp edges.
   const double x = point.getX() + offset.m_x;
@@ -198,14 +196,13 @@ inline bool centreInFrame(const PointModel& point, PixelCoordinate offset, const
   return finite(x) && finite(y) && x >= 0 && y >= 0 && x < info.getWidth() && y < info.getHeight();
 }
 
-inline bool fitPointSource(SourceModel& source_model, PointModel point, FitStamp& stamp,
+bool fitPointSource(SourceModel& source_model, PointModel point, FitStamp& stamp,
                     const DownSampledImagePsf& psf, const std::string& engine_name, unsigned int max_iterations) {
   using VectorImageType = std::shared_ptr<VectorImage<SeFloat>>;
   std::vector<PointModel> point_models;
   point_models.emplace_back(std::move(point));
   FrameModel<DownSampledImagePsf, VectorImageType> frame_model{
-      1.0, std::size_t(stamp.image->getWidth()), std::size_t(stamp.image->getHeight()),
-      {}, std::move(point_models), {}, psf};
+      1.0, std::size_t(stamp.image->getWidth()), std::size_t(stamp.image->getHeight()), {}, std::move(point_models), {}, psf};
   ResidualEstimator res_estimator;
   res_estimator.registerBlockProvider(createDataVsModelResiduals(
       stamp.image, std::move(frame_model), stamp.weight, AsinhChiSquareComparator{}));
@@ -218,7 +215,99 @@ inline bool fitPointSource(SourceModel& source_model, PointModel point, FitStamp
   return solution.status_flag != LeastSquareSummary::ERROR && solution.status_flag != LeastSquareSummary::MEMORY;
 }
 
-} // namespace SpreadModelAltFit
-} // namespace SourceXtractor
+} // namespace
 
-#endif
+double SpreadModelPerFrameTask::computeDownScaling(SourceInterface& source) const {
+  // Match iterative fitting: estimate the largest stamp area in PSF pixels
+  // and use one rendering scale for all measurement frames.
+  double fit_size = 0;
+  for (auto frame_index : m_measurement_frames) {
+    const auto &frame_rect =
+        source.getProperty<MeasurementFrameRectangle>(frame_index);
+    if (!frame_rect.isValid() || frame_rect.isEmpty()) {
+      continue;
+    }
+    const auto &psf_property =
+        source.getProperty<SourcePsfProperty>(frame_index);
+    if (!psf_property.getPsf()) {
+      continue;
+    }
+    const auto sampling = psf_property.getPixelSampling();
+    fit_size =
+        std::max(fit_size, frame_rect.getWidth() * frame_rect.getHeight() /
+                               (sampling * sampling));
+  }
+
+  double down_scaling = m_scale_factor;
+  if (fit_size > 2.0 * m_max_fit_area) {
+    down_scaling *= std::sqrt(m_max_fit_area / fit_size);
+  }
+
+  return down_scaling;
+}
+
+SpreadModelPerFrame SpreadModelPerFrameTask::computeFrameSpread(SourceInterface& source, double down_scaling) const {
+  const auto& frame_rect = source.getProperty<MeasurementFrameRectangle>(m_instance);
+  if (!frame_rect.isValid() || frame_rect.isEmpty()) {
+    return invalidResult();
+  }
+  // Point-source rendering requires a PSF.
+  const auto& psf_property = source.getProperty<SourcePsfProperty>(m_instance);
+  if (!psf_property.getPsf()) {
+    return invalidResult();
+  }
+  // Measure the original local PSF before any rendering downsampling changes its profile.
+  const double fwhm = SpreadModelUtils::computePsfFwhm(*psf_property.getPsf(), psf_property.getPixelSampling());
+  if (!finite(fwhm) || fwhm <= 0) {
+    return invalidResult();
+  }
+  const auto frame_coordinates = source.getProperty<MeasurementFrameCoordinates>(m_instance).getCoordinateSystem();
+  const auto& frame_images = source.getProperty<MeasurementFrameImages>(m_instance);
+  const auto& frame_info = source.getProperty<MeasurementFrameInfo>(m_instance);
+  const PixelCoordinate offset(frame_rect.getTopLeft().m_x, frame_rect.getTopLeft().m_y);
+  const auto width = std::size_t(frame_rect.getWidth());
+  const auto height = std::size_t(frame_rect.getHeight());
+  if (width == 0 || height == 0) {
+    return invalidResult();
+  }
+  auto stamp = prepareFitStamp(frame_images, frame_info, offset, width, height);
+  const auto& centroid = source.getProperty<PixelCentroid>();
+  const auto iso_flux = source.getProperty<IsophotalFlux>().getFlux();
+  const double guess_x = centroid.getCentroidX();
+  const double guess_y = centroid.getCentroidY();
+  // The point fit has three free parameters (x, y, flux); require at least
+  // one residual degree of freedom after masking.
+  if (stamp.valid_pixels < 4 || !finite(iso_flux) || !finite(guess_x) || !finite(guess_y)) {
+    return invalidResult();
+  }
+  // FIXME: temporary hardcoded floor, matching PythonConfig/ObjectInfo.cpp.
+  // Keep the initial flux positive for ExpSigmoidConverter; this should be configurable.
+  const auto flux_guess = std::max<double>(iso_flux, 0.0001);
+  SourceModel source_model(flux_guess, guess_x, guess_y, 5.0 /* FIXME radius_guess * 2 */);
+  const auto reference_coordinates = source.getProperty<ReferenceCoordinates>().getCoordinateSystem();
+  auto point = source_model.createPointModelForFrame(reference_coordinates, frame_coordinates, offset);
+  if (!centreInFrame(point, offset, frame_info)) {
+    return invalidResult();
+  }
+  DownSampledImagePsf psf(psf_property.getPixelSampling(), psf_property.getPsf(), down_scaling,
+                          m_should_renormalize.at(m_instance));
+  if (!fitPointSource(source_model, std::move(point), stamp, psf, m_least_squares_engine, m_max_iterations)) {
+    return invalidResult();
+  }
+  // Snapshot the fitted position in exactly the same pixel convention as the point fit.
+  const auto fitted_point = source_model.createPointModelForFrame(reference_coordinates, frame_coordinates, offset);
+  const auto flux = source_model.flux->getValue();
+  if (!finite(flux) || flux <= 0 || !centreInFrame(fitted_point, offset, frame_info)) {
+    return invalidResult();
+  }
+  const auto stamps = SpreadModelUtils::renderModels(fitted_point.getX(), fitted_point.getY(), flux, fwhm,
+                                                    width, height, psf);
+  return SpreadModelUtils::computeSpread(*stamps.first, *stamps.second, *stamp.image, stamp.variances, stamp.valid);
+}
+
+void SpreadModelPerFrameTask::computeProperties(SourceInterface& source) const {
+  const auto result = computeFrameSpread(source, computeDownScaling(source));
+  source.setIndexedProperty<SpreadModelPerFrame>(m_instance, result.getSpreadModel(), result.getSpreadModelError());
+}
+
+} // namespace SourceXtractor

@@ -14,8 +14,8 @@
  * along with this library; if not, write to the Free Software Foundation, Inc.,
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
-#ifndef _SEIMPLEMENTATION_PLUGIN_SPREADMODELALT_SPREADMODELALT_H_
-#define _SEIMPLEMENTATION_PLUGIN_SPREADMODELALT_SPREADMODELALT_H_
+#ifndef _SEIMPLEMENTATION_PLUGIN_SPREADMODEL_SPREADMODELPERFRAME_H_
+#define _SEIMPLEMENTATION_PLUGIN_SPREADMODEL_SPREADMODELPERFRAME_H_
 
 #include "SEUtils/Types.h"
 #include "SEFramework/Property/Property.h"
@@ -28,27 +28,27 @@ namespace SourceXtractor {
  * Both quantities are dimensionless. Rejected frames store NaN for both fields.
  * The uncertainty propagates pixel noise with the fitted templates held fixed.
  */
-class SpreadModelAlt : public Property {
+class SpreadModelPerFrame : public Property {
 public:
 
-  SpreadModelAlt(SeFloat spread_model_alt, SeFloat spread_model_alt_error)
-    : m_spread_model_alt(spread_model_alt), m_spread_model_alt_error(spread_model_alt_error) {}
+  SpreadModelPerFrame(SeFloat spread_model, SeFloat spread_model_error)
+    : m_spread_model(spread_model), m_spread_model_error(spread_model_error) {}
 
-  virtual ~SpreadModelAlt() = default;
+  virtual ~SpreadModelPerFrame() = default;
 
-  SeFloat getSpreadModelAlt() const {
-    return m_spread_model_alt;
+  SeFloat getSpreadModel() const {
+    return m_spread_model;
   }
 
-  SeFloat getSpreadModelAltError() const {
-    return m_spread_model_alt_error;
+  SeFloat getSpreadModelError() const {
+    return m_spread_model_error;
   }
 
 private:
-  SeFloat m_spread_model_alt;
-  SeFloat m_spread_model_alt_error;
+  SeFloat m_spread_model;
+  SeFloat m_spread_model_error;
 };
 
 }
 
-#endif /* _SEIMPLEMENTATION_PLUGIN_SPREADMODELALT_SPREADMODELALT_H_ */
+#endif /* _SEIMPLEMENTATION_PLUGIN_SPREADMODEL_SPREADMODELPERFRAME_H_ */

@@ -14,8 +14,8 @@
  * along with this library; if not, write to the Free Software Foundation, Inc.,
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
-#ifndef _SEIMPLEMENTATION_PLUGIN_SPREADMODELALT_SPREADMODELALTTASK_H_
-#define _SEIMPLEMENTATION_PLUGIN_SPREADMODELALT_SPREADMODELALTTASK_H_
+#ifndef _SEIMPLEMENTATION_PLUGIN_SPREADMODEL_SPREADMODELPERFRAMETASK_H_
+#define _SEIMPLEMENTATION_PLUGIN_SPREADMODEL_SPREADMODELPERFRAMETASK_H_
 
 #include <cstddef>
 #include <map>
@@ -26,21 +26,21 @@
 
 namespace SourceXtractor {
 
-class SpreadModelAlt;
+class SpreadModelPerFrame;
 
 /** Fit one frame's point source, render point/exponential templates, and measure spread.
  * Only m_instance is fitted; the full frame list determines a common rendering scale.
  * Invalid coverage, insufficient pixels, or explicit solver failures yield NaN results.
  */
-class SpreadModelAltTask : public SourceTask {
+class SpreadModelPerFrameTask : public SourceTask {
 public:
-  explicit SpreadModelAltTask(unsigned int instance,
-                          const std::vector<int>& measurement_frames,
-                          unsigned int max_iterations,
-                          const std::string& least_squares_engine,
-                          double scale_factor,
-                          std::size_t max_fit_size,
-                          const std::map<int, bool>& should_renormalize)
+  explicit SpreadModelPerFrameTask(unsigned int instance,
+                                   const std::vector<int>& measurement_frames,
+                                   unsigned int max_iterations,
+                                   const std::string& least_squares_engine,
+                                   double scale_factor,
+                                   std::size_t max_fit_size,
+                                   const std::map<int, bool>& should_renormalize)
     : m_instance(instance),
       m_measurement_frames(measurement_frames),
       m_max_iterations(max_iterations),
@@ -49,13 +49,13 @@ public:
       m_max_fit_area(static_cast<double>(max_fit_size) * max_fit_size),
       m_should_renormalize(should_renormalize) {}
 
-  virtual ~SpreadModelAltTask() = default;
+  virtual ~SpreadModelPerFrameTask() = default;
 
   void computeProperties(SourceInterface& source) const override;
 
 private:
   double computeDownScaling(SourceInterface& source) const;
-  SpreadModelAlt computeFrameSpread(SourceInterface& source, double down_scaling) const;
+  SpreadModelPerFrame computeFrameSpread(SourceInterface& source, double down_scaling) const;
 
   unsigned int m_instance;
   std::vector<int> m_measurement_frames;
@@ -69,4 +69,4 @@ private:
 
 }
 
-#endif /* _SEIMPLEMENTATION_PLUGIN_SPREADMODELALT_SPREADMODELALTTASK_H_ */
+#endif /* _SEIMPLEMENTATION_PLUGIN_SPREADMODEL_SPREADMODELPERFRAMETASK_H_ */

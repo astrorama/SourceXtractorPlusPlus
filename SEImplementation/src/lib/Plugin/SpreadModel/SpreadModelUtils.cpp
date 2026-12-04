@@ -32,9 +32,9 @@ bool finite(double value) {
   // Ordinary isnan/isinf checks may be optimized away under -ffast-math.
   return !fastmath_isnan(value) && !fastmath_isinf(value);
 }
-SpreadModel invalidResult() {
+SpreadModelPerFrame invalidResult() {
   const auto nan = std::numeric_limits<SeFloat>::quiet_NaN();
-  return SpreadModel(nan, nan);
+  return SpreadModelPerFrame(nan, nan);
 }
 
 // Validate the entire kernel while locating the first global maximum.
@@ -149,11 +149,11 @@ SpreadModelUtils::renderModels(double x, double y, double flux, double fwhm, int
   return {point_stamp, exponential_model.getImage()};
 }
 
-SpreadModel SpreadModelUtils::computeSpread(const VectorImage<SeFloat>& point,
-                                           const VectorImage<SeFloat>& exponential,
-                                           const VectorImage<SeFloat>& data,
-                                           const std::vector<double>& variance,
-                                           const std::vector<bool>& valid) {
+SpreadModelPerFrame SpreadModelUtils::computeSpread(const VectorImage<SeFloat>& point,
+                                                    const VectorImage<SeFloat>& exponential,
+                                                    const VectorImage<SeFloat>& data,
+                                                    const std::vector<double>& variance,
+                                                    const std::vector<bool>& valid) {
   const auto& p = data.getData();
   const auto& phi = point.getData();
   const auto& g = exponential.getData();
@@ -199,6 +199,6 @@ SpreadModel SpreadModelUtils::computeSpread(const VectorImage<SeFloat>& point,
   if (!finite(value) || !finite(error)) {
     return invalidResult();
   }
-  return SpreadModel(value, error);
+  return SpreadModelPerFrame(value, error);
 }
 } // namespace SourceXtractor

@@ -15,7 +15,7 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 #include "SEImplementation/Plugin/SpreadModel/SpreadModel.h"
-#include "SEImplementation/Plugin/SpreadModel/CombinedSpreadModel.h"
+#include "SEImplementation/Plugin/SpreadModel/SpreadModelPerFrame.h"
 #include "SEImplementation/Plugin/SpreadModel/SpreadModelPlugin.h"
 #include "SEImplementation/Plugin/SpreadModel/SpreadModelTaskFactory.h"
 #include "SEFramework/Plugin/StaticPlugin.h"
@@ -25,42 +25,28 @@ namespace SourceXtractor {
 static StaticPlugin<SpreadModelPlugin> spread_model_plugin;
 
 void SpreadModelPlugin::registerPlugin(PluginAPI& plugin_api) {
-  plugin_api.getTaskFactoryRegistry().registerTaskFactory<SpreadModelTaskFactory, SpreadModel, CombinedSpreadModel>();
-
-  plugin_api.getOutputRegistry().registerColumnConverter<SpreadModel, double>(
-          "spread_model",
-          [](const SpreadModel& prop) {
-            return prop.getSpreadModel();
-          },
-          "",
-          "Spread model"
-  );
-
-  plugin_api.getOutputRegistry().registerColumnConverter<SpreadModel, double>(
-          "spread_model_error",
-          [](const SpreadModel& prop) {
-            return prop.getSpreadModelError();
-          },
-          "",
-          "Spread model error"
-  );
-
-  plugin_api.getOutputRegistry().enableOutput<SpreadModel>("SpreadModel");
+  plugin_api.getTaskFactoryRegistry().registerTaskFactory<SpreadModelTaskFactory, SpreadModelPerFrame, SpreadModel>();
 
   auto& registry = plugin_api.getOutputRegistry();
-  registry.registerColumnConverter<CombinedSpreadModel, double>("combined_spread_model",
-      [](const CombinedSpreadModel& prop) { return prop.getSpreadModel(); }, "",
+  registry.registerColumnConverter<SpreadModel, double>("spread_model",
+      [](const SpreadModel& prop) { return prop.getSpreadModel(); }, "",
       "Inverse-variance weighted spread model across measurement frames");
-  registry.registerColumnConverter<CombinedSpreadModel, double>("combined_spread_model_error",
-      [](const CombinedSpreadModel& prop) { return prop.getSpreadModelError(); }, "",
+  registry.registerColumnConverter<SpreadModel, double>("spread_model_err",
+      [](const SpreadModel& prop) { return prop.getSpreadModelError(); }, "",
       "Formal combined spread uncertainty assuming independent frames");
-  registry.registerColumnConverter<CombinedSpreadModel, int>("combined_spread_model_nframes",
-      [](const CombinedSpreadModel& prop) { return prop.getNFrames(); }, "",
+  registry.registerColumnConverter<SpreadModel, int>("spread_model_nframes",
+      [](const SpreadModel& prop) { return prop.getNFrames(); }, "",
       "Number of valid frames in the combined spread model");
-  registry.registerColumnConverter<CombinedSpreadModel, double>("combined_spread_model_reduced_chi_squared",
-      [](const CombinedSpreadModel& prop) { return prop.getReducedChiSquared(); }, "",
+  registry.registerColumnConverter<SpreadModel, double>("spread_model_reduced_chi_squared",
+      [](const SpreadModel& prop) { return prop.getReducedChiSquared(); }, "",
       "Reduced chi-square of the per-frame spread measurements (NaN for fewer than two frames)");
-  registry.enableOutput<CombinedSpreadModel>("CombinedSpreadModel");
+  registry.registerColumnConverter<SpreadModel, SpreadModel::FrameArray>("spread_model_per_frame",
+      [](const SpreadModel& prop) { return prop.getPerFrame(); }, "",
+      "Spread model per measurement frame in configuration order");
+  registry.registerColumnConverter<SpreadModel, SpreadModel::FrameArray>("spread_model_per_frame_err",
+      [](const SpreadModel& prop) { return prop.getPerFrameErrors(); }, "",
+      "Spread model uncertainty per measurement frame in configuration order");
+  registry.enableOutput<SpreadModel>("SpreadModel");
 }
 
 std::string SpreadModelPlugin::getIdString() const {
