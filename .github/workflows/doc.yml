@@ -1,0 +1,39 @@
+name: doc
+
+on:
+  push:
+    branches: [master, develop]
+    paths:
+      - 'doc/**'
+      - 'SEImplementation/python/**'
+      - '.github/workflows/doc.yml'
+  pull_request:
+    branches: [master, develop]
+    paths:
+      - 'doc/**'
+      - 'SEImplementation/python/**'
+      - '.github/workflows/doc.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Make HTML doc
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out SourceXtractor++
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Install documentation dependencies
+        run: python -m pip install -r doc/requirements.txt
+
+      - name: Build HTML documentation
+        run: make -C doc html
