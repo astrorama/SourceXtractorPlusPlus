@@ -1244,7 +1244,7 @@ class ModelFitting:
             specify the type of model fitting window
 
         """
-        if type(window_type) != WindowType:
+        if type(window_type) is not WindowType:
             raise TypeError("Window type must be a WindowType enum value!")
 
         self.params_dict["window_type"] = window_type
