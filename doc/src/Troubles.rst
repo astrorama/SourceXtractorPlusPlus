@@ -32,8 +32,8 @@ If you unexpectedly find `NO SOURCES DETECTED` on your data, you should check yo
 
 What can happen is that :index:`inconsistent` parameters are provided for ``--weight-image``, ``--weight-type``
 and ``--weight-threshold``. The ``--weight-threshold`` is adjusted to the ``--weight-type``. This means that for the
-``rms`` and ``variance`` types one wants to mask out large values in the ``--weight-image`` by providing a large ``--weight-threshold``.
-but for the ``weight`` type the low values should be masked out with a small ``--weight-threshold```. Mixing this up
+``rms`` and ``variance`` types one wants to mask out large values in the ``--weight-image`` by providing a large ``--weight-threshold``,
+but for the ``weight`` type the low values should be masked out with a small ``--weight-threshold``. Mixing this up
 will result in all pixels in the detection image being masked out and no sources detected.
 
 With ``--weight-scaling`` one provides a scaling factor for the entire weight image. For instance ``--weight-scaling=0``

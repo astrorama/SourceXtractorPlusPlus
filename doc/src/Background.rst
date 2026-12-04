@@ -10,7 +10,7 @@ Modeling the background
 On linear detectors, the value measured at each pixel is the sum of a "background" signal and light coming from the sources of interest.
 To be able to detect the faintest objects and make accurate measurements, |SourceXtractor++| needs first computing a precise estimate of the background level at any position of the image: a *background map*.
 Strictly speaking, there should be one background map per source, that is, what would the image look like if that very source was missing.
-However, one can start by assuming that most discrete sources do not overlap too severely — which is generally the case for high galactic latitude fields, and that the background varies smoothly across the field. |SourceXtractor++|'s current background model is essentially the same as that of |SExtractor|_ :cite:`1996AAS_117_393B`.
+However, one can start by assuming that most discrete sources do not overlap too severely (as is generally the case for high galactic latitude fields) and that the background varies smoothly across the field. |SourceXtractor++|'s current background model is essentially the same as that of |SExtractor|_ :cite:`1996AAS_117_393B`.
 
 Background estimation
 ---------------------

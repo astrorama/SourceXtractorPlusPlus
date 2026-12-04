@@ -93,13 +93,13 @@ Free parameters are adjusted by minimizing :math:`\lambda(\boldsymbol{q})` in :e
 
 .. code-block:: python
 
-  size = FreeParameter(42, range)
+  size = FreeParameter(42, fit_range)
 
 or as a lambda expression, such as:
 
 .. code-block:: python
 
-  size = FreeParameter(lambda o: 2.5 * o.get_radius(), range)
+  size = FreeParameter(lambda o: 2.5 * o.get_radius(), fit_range)
 
 Many model parameters are valid only over a restricted domain.
 Fluxes, for instance, cannot be negative.

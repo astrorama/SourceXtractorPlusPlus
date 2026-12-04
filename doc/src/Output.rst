@@ -10,7 +10,9 @@ Output
 Catalog
 ~~~~~~~
 
-|SourceXtractor++| writes out a catalog file with a filename set by the ``--output-catalog-filename`` option. Note that if no ``--output-catalog-filename`` is set in the command line nor in the configuration file, then the catalog is printed in ASCII `to the standard output <https://en.wikipedia.org/wiki/Standard_streams#Standard_output_(stdout)>`_.
+Set the output catalog filename with ``--output-catalog-filename`` on the command line
+or ``output-catalog-filename`` in the configuration file. If no filename is set,
+|SourceXtractor++| prints the catalog in ASCII `to the standard output <https://en.wikipedia.org/wiki/Standard_streams#Standard_output_(stdout)>`_.
 
 The ``--output-catalog-format`` option sets the format of the output catalog. Currently available options are `FITS` for a |FITS| binary table, and `ASCII` for an ASCII table.
 

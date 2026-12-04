@@ -34,10 +34,10 @@ class Arguments(object):
         key1 = 32.
         key2 = float
 
-        For the first case--a value--if no value is passed via sys.argv, this will be the default. Otherwise,
+        In the first case (a value), if no value is passed via sys.argv, this will be the default. Otherwise,
         its type (float) will be used to cast the received value.
 
-        For the second case--a type -, if no value is passed via sys.argv, the parameter will default to None.
+        In the second case (a type), if no value is passed via sys.argv, the parameter will default to None.
         Otherwise, the type will be used to cast the received value.
 
         Callables are also accepted. They should accept to be called with no parameters, returning the default,
