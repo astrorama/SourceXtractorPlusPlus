@@ -125,11 +125,12 @@ void MultithreadedMeasurement::outputThreadLoop() {
       std::unique_lock<std::mutex> output_lock(m_output_queue_mutex);
 
       while (!m_output_queue.empty()) {
-        auto source = std::move(m_output_queue.front().second);
-        m_output_queue.pop_front();
+        // Keep the entry until delivery finishes so synchronizeThreads() still waits for it.
+        auto source_group = std::move(m_output_queue.front().second);
         output_lock.unlock();
-        sendSource(std::move(source));
+        sendSource(std::move(source_group));
         output_lock.lock();
+        m_output_queue.pop_front();
       }
 
       if (m_input_done && m_thread_pool->running() + m_thread_pool->queued() == 0 &&
