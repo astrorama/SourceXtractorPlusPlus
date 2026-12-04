@@ -1,8 +1,5 @@
-:mod:`aperture`
-===============
+Aperture photometry
+===================
 
-.. automodule:: config.aperture
-   :members:
-   :inherited-members:
-   :show-inheritance:
+.. autofunction:: config.add_aperture_photometry
 
