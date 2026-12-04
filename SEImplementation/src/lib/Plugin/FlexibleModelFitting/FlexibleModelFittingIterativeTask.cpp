@@ -20,6 +20,8 @@
 #include "ModelFitting/Engine/DataVsModelResiduals.h"
 #include "ModelFitting/Engine/LeastSquareEngineManager.h"
 
+#include "SEUtils/IsNan.h"
+
 #include "SEImplementation/Image/ImagePsf.h"
 #include "SEImplementation/Image/VectorImageDataVsModelInputTraits.h"
 
@@ -54,7 +56,7 @@ FlexibleModelFittingIterativeTask::FlexibleModelFittingIterativeTask(const std::
     std::vector<std::shared_ptr<FlexibleModelFittingParameter>> parameters,
     std::vector<std::shared_ptr<FlexibleModelFittingFrame>> frames,
     std::vector<std::shared_ptr<FlexibleModelFittingPrior>> priors,
-    std::vector<bool> should_renormalize,
+    std::unordered_map<unsigned int, bool> should_renormalize,
     double scale_factor,
     int meta_iterations,
     double deblend_factor,
@@ -67,7 +69,7 @@ FlexibleModelFittingIterativeTask::FlexibleModelFittingIterativeTask(const std::
       m_modified_chi_squared_scale(modified_chi_squared_scale), m_scale_factor(scale_factor),
       m_meta_iterations(meta_iterations), m_deblend_factor(deblend_factor), m_meta_iteration_stop(meta_iteration_stop),
       m_max_fit_size(max_fit_size * max_fit_size), m_parameters(parameters), m_frames(frames), m_priors(priors),
-      m_should_renormalize(should_renormalize),
+      m_should_renormalize(std::move(should_renormalize)),
       m_window_type(window_type), m_ellipse_scale(ellipse_scale) {}
 
 FlexibleModelFittingIterativeTask::~FlexibleModelFittingIterativeTask() {
@@ -236,12 +238,18 @@ FlexibleModelFittingIterativeTask::FittingEllipse FlexibleModelFittingIterativeT
   double new_minor_x = minor_x * x_basis_x + minor_y * y_basis_x;
   double new_minor_y = minor_x * x_basis_y + minor_y * y_basis_y;
 
-  // Calculate new semi-major and semi-minor lengths
-  double new_a = std::sqrt(new_major_x * new_major_x + new_major_y * new_major_y);
-  double new_b = std::sqrt(new_minor_x * new_minor_x + new_minor_y * new_minor_y);
-
-  // Calculate new angle (atan2 handles angle wrapping automatically)
-  double new_theta = std::atan2(new_major_y, new_major_x);
+  // The transformed axis vectors need not be orthogonal. Their outer products form J Q J^T;
+  // its eigenvectors and eigenvalues define the new principal axes and squared semiaxes.
+  const double q_xx = new_major_x * new_major_x + new_minor_x * new_minor_x;
+  const double q_yy = new_major_y * new_major_y + new_minor_y * new_minor_y;
+  const double q_xy = new_major_x * new_major_y + new_minor_x * new_minor_y;
+  const double mean = 0.5 * (q_xx + q_yy);
+  const double offset = std::hypot(0.5 * (q_xx - q_yy), q_xy);
+  const double new_a = std::sqrt(std::max(0.0, mean + offset));
+  // det(J Q J^T) = (cross(transformed axes))^2. Avoid subtracting nearly equal eigenvalues.
+  const double cross = new_major_x * new_minor_y - new_major_y * new_minor_x;
+  const double new_b = new_a > 0.0 ? std::abs(cross) / new_a : 0.0;
+  const double new_theta = q_xx == q_yy && q_xy == 0.0 ? 0.0 : 0.5 * std::atan2(2 * q_xy, q_xx - q_yy);
 
   return {coord.m_x, coord.m_y, new_a, new_b, new_theta};
 }
@@ -281,7 +289,7 @@ FlexibleModelFittingIterativeTask::createFrameModel(
   // downscaled before copied into the frame image.
   // We can multiply here then, as the unit is pixel/pixel, rather than "/pixel or similar
   auto source_psf = DownSampledImagePsf(psf_property.getPixelSampling(), psf_property.getPsf(),
-      down_scaling, m_should_renormalize[frame_index]);
+      down_scaling, m_should_renormalize.at(frame_index));
 
   std::vector<ConstantModel> constant_models;
   std::vector<PointModel> point_models;
@@ -308,8 +316,9 @@ std::shared_ptr<VectorImage<SeFloat>> FlexibleModelFittingIterativeTask::createW
   auto ref_coordinates = source.getProperty<ReferenceCoordinates>().getCoordinateSystem();
 
   auto frame_image = frame_images.getLockedImage(LayerSubtractedImage);
-  auto frame_image_thresholded = frame_images.getLockedImage(LayerThresholdedImage);
+  auto original_image = frame_images.getLockedImage(LayerOriginalImage);
   auto variance_map = frame_images.getLockedImage(LayerVarianceMap);
+  auto original_variance = frame_images.getLockedImage(LayerOriginalVarianceMap);
 
   const auto& frame_info = source.getProperty<MeasurementFrameInfo>(frame_index);
   SeFloat gain = frame_info.getGain();
@@ -356,7 +365,16 @@ std::shared_ptr<VectorImage<SeFloat>> FlexibleModelFittingIterativeTask::createW
       auto dx = x + rect.getTopLeft().m_x - ellipse.m_x;
       auto dy = y + rect.getTopLeft().m_y - ellipse.m_y;
 
-      if (saturation > 0 && pixel_val > saturation) {
+      const auto original_var = original_variance->getValue(rect.getTopLeft().m_x + x, rect.getTopLeft().m_y + y);
+      // Apply the input mask before interpolation or source shot noise can hide bad variance.
+      const bool bad_variance = fastmath_isnan(original_var) || fastmath_isinf(original_var) || original_var <= 0
+          || original_var >= frame_info.getVarianceThreshold()
+          || fastmath_isnan(back_var) || fastmath_isinf(back_var) || back_var <= 0;
+      // Saturation is defined before background subtraction, in the original image units.
+      if (bad_variance) {
+        weight->at(x, y) = 0;
+      } else if (saturation > 0 && original_image->getValue(
+          rect.getTopLeft().m_x + x, rect.getTopLeft().m_y + y) >= saturation) {
         weight->at(x, y) = 0;
       } else if (gain > 0.0 && pixel_val > 0.0) {
         weight->at(x, y) = sqrt(1.0 / (back_var + pixel_val / gain));
@@ -426,6 +444,8 @@ void FlexibleModelFittingIterativeTask::computeProperties(SourceGroupInterface& 
       }
     }
 
+    initial_state.n_free_parameters = fitSourcePrepareParameters(initial_state.parameter_manager, initial_state.engine_parameter_manager, source, initial_state);
+
     fitting_state.source_states.emplace_back(std::move(initial_state));
   }
 
@@ -465,7 +485,9 @@ void FlexibleModelFittingIterativeTask::computeProperties(SourceGroupInterface& 
     for (auto parameter : m_parameters) {
       auto free_parameter = std::dynamic_pointer_cast<FlexibleModelFittingFreeParameter>(parameter);
 
-      if (free_parameter != nullptr && !source_state.parameters_fitted[parameter->getId()]) {
+      const bool unavailable = (source_state.flags
+          & (Flags::OUTSIDE | Flags::INSUFFICIENT_DATA | Flags::MEMORY | Flags::ERROR)) != Flags::NONE;
+      if (unavailable || (free_parameter != nullptr && !source_state.parameters_fitted[parameter->getId()])) {
         source_state.parameters_values[parameter->getId()] = std::numeric_limits<double>::quiet_NaN();
         source_state.parameters_sigmas[parameter->getId()] = std::numeric_limits<double>::quiet_NaN();
       }
@@ -501,38 +523,20 @@ std::shared_ptr<VectorImage<SeFloat>> FlexibleModelFittingIterativeTask::createD
   auto rect = getFittingRect(source, frame_index);
 
   double pixel_scale = 1.0;
-  FlexibleModelFittingParameterManager parameter_manager;
-  ModelFitting::EngineParameterManager engine_parameter_manager {};
-  int n_free_parameters = 0;
-
-  int index = 0;
-  for (auto& src : group) {
-    if (index != source_index) {
-      for (auto parameter : m_parameters) {
-        auto free_parameter = std::dynamic_pointer_cast<FlexibleModelFittingFreeParameter>(parameter);
-
-        if (free_parameter != nullptr) {
-          ++n_free_parameters;
-
-          // Initial with the values from the current iteration run
-          parameter_manager.addParameter(src, parameter,
-              free_parameter->create(parameter_manager, engine_parameter_manager, src,
-                  state.source_states[index].parameters_initial_values.at(free_parameter->getId()),
-                  state.source_states[index].parameters_values.at(free_parameter->getId())));
-        } else {
-          parameter_manager.addParameter(src, parameter,
-              parameter->create(parameter_manager, engine_parameter_manager, src));
-        }
-      }
-    }
-    index++;
-  }
 
   auto deblend_image = VectorImage<SeFloat>::create(rect.getWidth(), rect.getHeight());
-  index = 0;
+  int index = 0;
   for (auto& src : group) {
     if (index != source_index && isFrameValid(src, frame->getFrameNb())) {
-      auto frame_model = createFrameModel(src, pixel_scale, parameter_manager, frame, rect);
+      // reset parameters to final values after fitting
+      for (auto parameter : m_parameters) {
+        auto engine_parameter = std::dynamic_pointer_cast<ModelFitting::EngineParameter>(state.source_states[index].parameter_manager.getParameter(src, parameter));
+        if (engine_parameter != nullptr) {
+          engine_parameter->setValue(state.source_states[index].parameters_values.at(parameter->getId()));
+        }
+      }
+
+      auto frame_model = createFrameModel(src, pixel_scale, state.source_states[index].parameter_manager, frame, rect);
       auto final_stamp = frame_model.getImage();
 
       for (int y = 0; y < final_stamp->getHeight(); ++y) {
@@ -550,7 +554,7 @@ std::shared_ptr<VectorImage<SeFloat>> FlexibleModelFittingIterativeTask::createD
 int FlexibleModelFittingIterativeTask::fitSourcePrepareParameters(
                                                     FlexibleModelFittingParameterManager& parameter_manager,
                                                     ModelFitting::EngineParameterManager& engine_parameter_manager,
-                                                    SourceInterface& source, int index, FittingState& state) const {
+                                                    SourceInterface& source, SourceState& state) const {
   int free_parameters_nb = 0;
   for (auto parameter : m_parameters) {
     auto free_parameter = std::dynamic_pointer_cast<FlexibleModelFittingFreeParameter>(parameter);
@@ -561,8 +565,8 @@ int FlexibleModelFittingIterativeTask::fitSourcePrepareParameters(
       // Initial with the values from the current iteration run
       parameter_manager.addParameter(source, parameter,
           free_parameter->create(parameter_manager, engine_parameter_manager, source,
-              state.source_states[index].parameters_initial_values.at(free_parameter->getId()),
-              state.source_states[index].parameters_values.at(free_parameter->getId())));
+              state.parameters_initial_values.at(free_parameter->getId()),
+              state.parameters_values.at(free_parameter->getId())));
     } else {
       parameter_manager.addParameter(source, parameter,
           parameter->create(parameter_manager, engine_parameter_manager, source));
@@ -717,17 +721,19 @@ void FlexibleModelFittingIterativeTask::fitSource(SourceGroupInterface& group, S
   //////////////////////////////////////////////
   // Prepare parameters
 
-  FlexibleModelFittingParameterManager parameter_manager;
-  ModelFitting::EngineParameterManager engine_parameter_manager{};
-  int n_free_parameters = fitSourcePrepareParameters(
-      parameter_manager, engine_parameter_manager, source, index, state);
+  for (auto parameter : m_parameters) {
+    auto engine_parameter = std::dynamic_pointer_cast<ModelFitting::EngineParameter>(state.source_states[index].parameter_manager.getParameter(source, parameter));
+    if (engine_parameter != nullptr) {
+      engine_parameter->setValue(state.source_states[index].parameters_values.at(parameter->getId()));
+    }
+ }
 
   ///////////////////////////////////////////////////////////////////////////////////
   // Add models for all frames
   ResidualEstimator res_estimator {};
   int n_good_pixels = 0;
   int valid_frames = fitSourcePrepareModels(
-      parameter_manager, res_estimator, n_good_pixels, group, source, index, state, down_scaling);
+      state.source_states[index].parameter_manager, res_estimator, n_good_pixels, group, source, index, state, down_scaling);
 
   ///////////////////////////////////////////////////////////////////////////////
   // Check that we had enough data for the fit
@@ -737,12 +743,21 @@ void FlexibleModelFittingIterativeTask::fitSource(SourceGroupInterface& group, S
   if (valid_frames == 0) {
     flags = Flags::OUTSIDE;
   }
-  else if (n_good_pixels < n_free_parameters) {
+  else if (n_good_pixels < state.source_states[index].n_free_parameters) {
     flags = Flags::INSUFFICIENT_DATA;
   }
 
   // Do not run the model fitting for the flags above
   if (flags != Flags::NONE) {
+    auto& source_state = state.source_states[index];
+    source_state.flags |= flags;
+    source_state.reduced_chi_squared = std::numeric_limits<double>::quiet_NaN();
+    for (auto& sigma : source_state.parameters_sigmas) {
+      sigma.second = std::numeric_limits<double>::quiet_NaN();
+    }
+    for (auto& fitted : source_state.parameters_fitted) {
+      fitted.second = false;
+    }
     return;
   }
 
@@ -754,68 +769,73 @@ void FlexibleModelFittingIterativeTask::fitSource(SourceGroupInterface& group, S
   ////////////////////////////////////////////////////////////////////////////////
   // Add priors
   for (auto prior : m_priors) {
-    prior->setupPrior(parameter_manager, source, res_estimator);
+    prior->setupPrior(state.source_states[index].parameter_manager, source, res_estimator);
   }
 
   /////////////////////////////////////////////////////////////////////////////////
   // Model fitting
 
   auto engine = LeastSquareEngineManager::create(m_least_squares_engine, m_max_iterations);
-  auto solution = engine->solveProblem(engine_parameter_manager, res_estimator);
+  auto solution = engine->solveProblem(state.source_states[index].engine_parameter_manager, res_estimator);
 
   auto iterations = solution.iteration_no;
   auto stop_reason = solution.engine_stop_reason;
-  if (solution.status_flag == LeastSquareSummary::ERROR) {
-    flags |= Flags::ERROR;
+  switch (solution.status_flag) {
+    case LeastSquareSummary::SUCCESS:
+    case LeastSquareSummary::MAX_ITER:
+      break;
+    case LeastSquareSummary::MEMORY:
+      flags |= Flags::MEMORY;
+      [[fallthrough]];
+    case LeastSquareSummary::ERROR: {
+      flags |= Flags::ERROR;
+      auto& source_state = state.source_states[index];
+      source_state.flags |= flags;
+      source_state.reduced_chi_squared = std::numeric_limits<double>::quiet_NaN();
+      for (auto& sigma : source_state.parameters_sigmas) {
+        sigma.second = std::numeric_limits<double>::quiet_NaN();
+      }
+      for (auto& fitted : source_state.parameters_fitted) {
+        fitted.second = false;
+      }
+      // MEMORY's iteration_no is a workspace size, not a count of completed solver steps.
+      // Retain internal guesses for neighbor rendering; final publication masks failed results.
+      return;
+    }
   }
   auto duration = solution.duration;
 
   ////////////////////////////////////////////////////////////////////////////////////
   // compute chi squared
 
-  SeFloat avg_reduced_chi_squared =  fitSourceComputeChiSquared(parameter_manager, group, source, index, state);
+  SeFloat avg_reduced_chi_squared =  fitSourceComputeChiSquared(state.source_states[index].parameter_manager, group, source, index, state);
 
   ////////////////////////////////////////////////////////////////////////////////////
   // update state with results
-  fitSourceUpdateState(parameter_manager, source, avg_reduced_chi_squared, duration, iterations, stop_reason, flags, solution,
+  fitSourceUpdateState(state.source_states[index].parameter_manager, source, avg_reduced_chi_squared, duration, iterations, stop_reason, flags, solution,
                        index, state);
 }
 
 void FlexibleModelFittingIterativeTask::updateCheckImages(SourceGroupInterface& group,
   double pixel_scale, FittingState& state) const {
 
-  // recreate parameters
-
-  FlexibleModelFittingParameterManager parameter_manager;
-  ModelFitting::EngineParameterManager engine_parameter_manager {};
-
   int index = 0;
   for (auto& src : group) {
     for (auto parameter : m_parameters) {
-      auto free_parameter = std::dynamic_pointer_cast<FlexibleModelFittingFreeParameter>(parameter);
-
-      if (free_parameter != nullptr) {
-        // Initialize with the values from the current iteration run
-        parameter_manager.addParameter(src, parameter,
-            free_parameter->create(parameter_manager, engine_parameter_manager, src,
-                state.source_states[index].parameters_initial_values.at(free_parameter->getId()),
-                state.source_states[index].parameters_values.at(free_parameter->getId())));
-      } else {
-        parameter_manager.addParameter(src, parameter,
-            parameter->create(parameter_manager, engine_parameter_manager, src));
+      // reset parameters to final values after fitting
+      auto engine_parameter = std::dynamic_pointer_cast<ModelFitting::EngineParameter>(state.source_states[index].parameter_manager.getParameter(src, parameter));
+      if (engine_parameter != nullptr) {
+        engine_parameter->setValue(state.source_states[index].parameters_values.at(parameter->getId()));
       }
     }
-    index++;
-  }
 
-  for (auto& src : group) {
     for (auto frame : m_frames) {
       int frame_index = frame->getFrameNb();
 
       if (isFrameValid(src, frame_index)) {
         auto stamp_rect = getFittingRect(src, frame_index);
 
-        auto frame_model = createFrameModel(src, pixel_scale, parameter_manager, frame, stamp_rect);
+        auto frame_model = createFrameModel(src, pixel_scale, state.source_states[index].parameter_manager, frame, stamp_rect);
         auto final_stamp = frame_model.getImage();
 
         auto weight_image = createWeightImage(src, frame_index);
@@ -855,6 +875,7 @@ void FlexibleModelFittingIterativeTask::updateCheckImages(SourceGroupInterface& 
 
       }
     }
+    index++;
   }
 }
 

@@ -141,6 +141,12 @@ elements_add_unit_test(ReplaceUndefImage_test tests/src/Background/ReplaceUndefI
 elements_add_unit_test(PixelCentroid_test tests/src/Plugin/PixelCentroid/PixelCentroid_test.cpp
                      LINK_LIBRARIES SEImplementation
                      TYPE Boost)
+elements_add_unit_test(ErrorEllipse_test tests/src/Plugin/ErrorEllipse/ErrorEllipse_test.cpp
+                     LINK_LIBRARIES SEImplementation
+                     TYPE Boost)
+elements_add_unit_test(ShapeParameters_test tests/src/Plugin/ShapeParameters/ShapeParameters_test.cpp
+                     LINK_LIBRARIES SEImplementation
+                     TYPE Boost)
 elements_add_unit_test(DetectionFramePixelValues_test tests/src/Plugin/DetectionFramePixelValues/DetectionFramePixelValues_test.cpp
                      LINK_LIBRARIES SEImplementation
                      TYPE Boost)
@@ -177,6 +183,9 @@ elements_add_unit_test(GrowthCurve_test tests/src/Plugin/GrowthCurve/GrowthCurve
 elements_add_unit_test(AperturePhotometry_test tests/src/Plugin/AperturePhotometry/AperturePhotometry_test.cpp
                      LINK_LIBRARIES SEImplementation
                      TYPE Boost)
+elements_add_unit_test(VignetSourceTask_test tests/src/Plugin/Vignet/VignetSourceTask_test.cpp
+                     LINK_LIBRARIES SEImplementation
+                     TYPE Boost)
 elements_add_unit_test(IsophotalFlux_test tests/src/Plugin/IsophotalFlux/IsophotalFlux_test.cpp
                      LINK_LIBRARIES SEImplementation
                      TYPE Boost)
@@ -187,11 +196,18 @@ elements_add_unit_test(JacobianSource_test tests/src/Plugin/Jacobian/JacobianSou
 		             LINK_LIBRARIES SEImplementation
 		             TYPE Boost)
 if (NOT WITHOUT_MODELFITTING)
+elements_add_unit_test(FlexibleModelFittingWeight_test
+                     tests/src/Plugin/FlexibleModelFitting/FlexibleModelFittingWeight_test.cpp
+                     LINK_LIBRARIES SEImplementation
+                     TYPE Boost)
 elements_add_unit_test(MoffatModelFitting_test tests/src/Plugin/MoffatModelFitting/MoffatModelFitting_test.cpp
                      LINK_LIBRARIES SEImplementation
                      TYPE Boost)
 endif()
 elements_add_unit_test(PsfTask_test tests/src/Plugin/Psf/PsfTask_test.cpp
+                     LINK_LIBRARIES SEImplementation
+                     TYPE Boost)
+elements_add_unit_test(LockedWriteableImage_test tests/src/Image/LockedWriteableImage_test.cpp
                      LINK_LIBRARIES SEImplementation
                      TYPE Boost)
 elements_add_unit_test(ImagePsf_test tests/src/Image/ImagePsf_test.cpp
