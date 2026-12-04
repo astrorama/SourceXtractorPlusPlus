@@ -19,3 +19,10 @@ The catalog contains the following columns in order.
 Both vector columns follow measurement configuration order. Invalid frames
 retain their positions and have NaN in both vectors. When no frames contribute,
 the combined spread and its uncertainty are NaN.
+
+Without a detection image, use ``segmentation-algorithm=ASSOC`` and an association
+catalog with ``assoc-coord-type=WORLD``. Configure the measurement images and
+their PSFs. SpreadModel starts each fit at the catalog position and estimates
+its initial flux from the local PSF and usable pixels in that measurement
+frame. The fit then refines both position and flux. The catalog only needs
+RA and Dec for SpreadModel.

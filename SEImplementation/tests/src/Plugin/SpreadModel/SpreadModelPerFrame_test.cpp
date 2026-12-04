@@ -15,6 +15,7 @@
  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 #include <boost/test/unit_test.hpp>
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <numeric>
@@ -32,6 +33,7 @@
 #include "SEImplementation/Plugin/MeasurementFrameInfo/MeasurementFrameInfo.h"
 #include "SEImplementation/Plugin/ReferenceCoordinates/ReferenceCoordinates.h"
 #include "SEImplementation/Plugin/SourcePsf/SourcePsfProperty.h"
+#include "SEImplementation/Plugin/WorldCentroid/WorldCentroid.h"
 
 using namespace SourceXtractor;
 namespace {
@@ -101,14 +103,19 @@ struct SpreadFitFixture {
   SimpleSource source;
   std::shared_ptr<TestSpreadEngine> engine = std::make_shared<TestSpreadEngine>();
   std::string engine_name = "spread-test-" + std::string(boost::unit_test::framework::current_test_case().p_name);
-  SpreadModelPerFrameTask task{8, {8}, 50, engine_name, 1, 1000, {{8, true}}};
+  SpreadModelPerFrameTask task;
 
-  SpreadFitFixture() {
+  explicit SpreadFitFixture(bool no_detection_image = false)
+    : task(8, {8}, 50, engine_name, 1, 1000, {{8, true}}, no_detection_image) {
     ModelFitting::LeastSquareEngineManager::registerEngine(engine_name,
         [test_engine = engine](unsigned) { return test_engine; });
     auto coordinates = std::make_shared<IdentityCoordinates>();
-    source.setProperty<PixelCentroid>(2, 2);
-    source.setProperty<IsophotalFlux>(100, 1, 0, 0);
+    if (no_detection_image) {
+      source.setProperty<WorldCentroid>(2, 2);
+    } else {
+      source.setProperty<PixelCentroid>(2, 2);
+      source.setProperty<IsophotalFlux>(100, 1, 0, 0);
+    }
     source.setProperty<ReferenceCoordinates>(coordinates);
     source.setIndexedProperty<MeasurementFrameCoordinates>(8, coordinates);
     source.setIndexedProperty<MeasurementFrameInfo>(8, 9, 9, 0, 65000, 10, 1);
@@ -304,6 +311,58 @@ BOOST_FIXTURE_TEST_CASE(minimum_valid_pixels, SpreadFitFixture) {
   setValidPixels(4);
   task.computeProperties(source);
   BOOST_CHECK_EQUAL(engine->calls, 1);
+}
+
+BOOST_AUTO_TEST_CASE(association_position_and_flux_seed) {
+  SpreadFitFixture fixture(true);
+  const auto kernel = fixture.source.getProperty<SourcePsfProperty>(8).getPsf();
+  DownSampledImagePsf psf(1, kernel, 1, true);
+  const auto fwhm = SpreadModelUtils::computePsfFwhm(*kernel, 1);
+  for (double flux : {40.0, 40000.0}) {
+    auto point = SpreadModelUtils::renderModels(2.5, 2.5, flux, fwhm, 5, 5, psf).first;
+    auto data = VectorImage<SeFloat>::create(9, 9);
+    auto variance = VectorImage<SeFloat>::create(9, 9);
+    for (int y = 0; y < 5; ++y) {
+      for (int x = 0; x < 5; ++x) {
+        data->at(x, y) = point->getValue(x, y);
+        variance->at(x, y) = x + 1;
+      }
+    }
+    data->at(2, 2) = 60000;
+    variance->at(2, 2) = 0;
+    auto frame = std::make_shared<MeasurementImageFrame>(data, nullptr, variance);
+    frame->setBackgroundLevel(0);
+    fixture.source.setIndexedProperty<MeasurementFrameImages>(8, frame, 9, 9);
+    fixture.task.computeProperties(fixture.source);
+
+    // The test solver leaves the parameters untouched, so residuals exercise the seed itself.
+    BOOST_REQUIRE_EQUAL(fixture.engine->last_residuals.size(), 24);
+    for (auto residual : fixture.engine->last_residuals) {
+      BOOST_CHECK_SMALL(residual, 1e-3);
+    }
+    const auto& result = fixture.source.getProperty<SpreadModelPerFrame>(8);
+    BOOST_CHECK_SMALL(double(result.getSpreadModel()), 1e-6);
+    BOOST_CHECK_GT(result.getSpreadModelError(), 0);
+  }
+  BOOST_CHECK_EQUAL(fixture.engine->calls, 2);
+}
+
+BOOST_AUTO_TEST_CASE(association_faint_flux_seed) {
+  SpreadFitFixture fixture(true);
+  auto data = VectorImage<SeFloat>::create(9, 9);
+  auto variance = VectorImage<SeFloat>::create(9, 9);
+  std::fill(data->getData().begin(), data->getData().end(), -1);
+  std::fill(variance->getData().begin(), variance->getData().end(), 1);
+  auto frame = std::make_shared<MeasurementImageFrame>(data, nullptr, variance);
+  frame->setBackgroundLevel(0);
+  fixture.source.setIndexedProperty<MeasurementFrameImages>(8, frame, 9, 9);
+  fixture.task.computeProperties(fixture.source);
+
+  BOOST_CHECK_EQUAL(fixture.engine->calls, 1);
+  BOOST_REQUIRE_EQUAL(fixture.engine->last_residuals.size(), 25);
+  // A positive model at the central pixel increases the magnitude of the negative residual.
+  BOOST_CHECK_LT(fixture.engine->last_residuals[12], -1);
+  fixture.checkInvalid();
 }
 
 BOOST_FIXTURE_TEST_CASE(initial_centre_coverage, SpreadFitFixture) {

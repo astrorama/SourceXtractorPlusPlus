@@ -40,14 +40,16 @@ public:
                                    const std::string& least_squares_engine,
                                    double scale_factor,
                                    std::size_t max_fit_size,
-                                   const std::map<int, bool>& should_renormalize)
+                                   const std::map<int, bool>& should_renormalize,
+                                   bool no_detection_image = false)
     : m_instance(instance),
       m_measurement_frames(measurement_frames),
       m_max_iterations(max_iterations),
       m_least_squares_engine(least_squares_engine),
       m_scale_factor(scale_factor),
       m_max_fit_area(static_cast<double>(max_fit_size) * max_fit_size),
-      m_should_renormalize(should_renormalize) {}
+      m_should_renormalize(should_renormalize),
+      m_no_detection_image(no_detection_image) {}
 
   virtual ~SpreadModelPerFrameTask() = default;
 
@@ -65,6 +67,7 @@ private:
   // Maximum rendering area in PSF pixels; the configuration specifies a side length.
   double m_max_fit_area;
   std::map<int, bool> m_should_renormalize;
+  bool m_no_detection_image;
 };
 
 }

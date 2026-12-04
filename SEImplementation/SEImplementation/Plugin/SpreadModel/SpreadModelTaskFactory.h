@@ -42,6 +42,7 @@ private:
   double m_scale_factor;
   std::size_t m_max_fit_size;
   std::map<int, bool> m_should_renormalize;
+  bool m_no_detection_image = false;
 };
 
 }

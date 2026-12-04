@@ -32,6 +32,7 @@
 #include "ModelFitting/Parameters/DependentParameter.h"
 #include "ModelFitting/Parameters/EngineParameter.h"
 #include "ModelFitting/Parameters/ExpSigmoidConverter.h"
+#include "ModelFitting/Parameters/ManualParameter.h"
 #include "ModelFitting/Parameters/SigmoidConverter.h"
 
 #include "SEImplementation/Image/ImageInterfaceTraits.h"
@@ -44,6 +45,7 @@
 #include "SEImplementation/Plugin/MeasurementFrameRectangle/MeasurementFrameRectangle.h"
 #include "SEImplementation/Plugin/PixelCentroid/PixelCentroid.h"
 #include "SEImplementation/Plugin/ReferenceCoordinates/ReferenceCoordinates.h"
+#include "SEImplementation/Plugin/WorldCentroid/WorldCentroid.h"
 
 #include "SEImplementation/Plugin/SpreadModel/SpreadModelPerFrame.h"
 #include "SEImplementation/Plugin/SpreadModel/SpreadModelPerFrameTask.h"
@@ -188,21 +190,47 @@ FitStamp prepareFitStamp(const MeasurementFrameImages& images, const Measurement
   return stamp;
 }
 
-bool centreInFrame(const PointModel& point, PixelCoordinate offset, const MeasurementFrameInfo& info) {
+bool centreInFrame(ImageCoordinate centre, PixelCoordinate offset, const MeasurementFrameInfo& info) {
   // Model coordinates have pixel centres at half integers. Restore the
   // full-frame coordinates and test against pixel edges, not stamp edges.
-  const double x = point.getX() + offset.m_x;
-  const double y = point.getY() + offset.m_y;
+  const double x = centre.m_x + offset.m_x;
+  const double y = centre.m_y + offset.m_y;
   return finite(x) && finite(y) && x >= 0 && y >= 0 && x < info.getWidth() && y < info.getHeight();
+}
+
+FrameModel<DownSampledImagePsf, std::shared_ptr<VectorImage<SeFloat>>>
+makePointFrameModel(PointModel point, const FitStamp& stamp, const DownSampledImagePsf& psf) {
+  std::vector<PointModel> point_models;
+  point_models.emplace_back(std::move(point));
+  return {1.0, std::size_t(stamp.image->getWidth()), std::size_t(stamp.image->getHeight()),
+          {}, std::move(point_models), {}, psf};
+}
+
+double estimateInitialFlux(const FitStamp& stamp, ImageCoordinate centre, const DownSampledImagePsf& psf) {
+  auto model = makePointFrameModel(PointModel(std::make_shared<ManualParameter>(centre.m_x),
+      std::make_shared<ManualParameter>(centre.m_y), std::make_shared<ManualParameter>(1.0)), stamp, psf);
+  const auto unit_stamp = model.getImage();
+  const auto& unit_pixels = unit_stamp->getData();
+  const auto& pixels = stamp.image->getData();
+  double weighted_signal = 0;
+  double precision = 0;
+  for (std::size_t i = 0; i < pixels.size(); ++i) {
+    if (stamp.valid[i]) {
+      const double unit_weight = unit_pixels[i] / stamp.variances[i];
+      weighted_signal += unit_weight * pixels[i];
+      precision += unit_weight * unit_pixels[i];
+    }
+  }
+  if (!finite(weighted_signal) || !finite(precision) || precision <= 0) {
+    return std::numeric_limits<double>::quiet_NaN();
+  }
+  // At low S/N, use the amplitude uncertainty to set a positive fit scale.
+  return std::max(weighted_signal / precision, 1.0 / std::sqrt(precision));
 }
 
 bool fitPointSource(SourceModel& source_model, PointModel point, FitStamp& stamp,
                     const DownSampledImagePsf& psf, const std::string& engine_name, unsigned int max_iterations) {
-  using VectorImageType = std::shared_ptr<VectorImage<SeFloat>>;
-  std::vector<PointModel> point_models;
-  point_models.emplace_back(std::move(point));
-  FrameModel<DownSampledImagePsf, VectorImageType> frame_model{
-      1.0, std::size_t(stamp.image->getWidth()), std::size_t(stamp.image->getHeight()), {}, std::move(point_models), {}, psf};
+  auto frame_model = makePointFrameModel(std::move(point), stamp, psf);
   ResidualEstimator res_estimator;
   res_estimator.registerBlockProvider(createDataVsModelResiduals(
       stamp.image, std::move(frame_model), stamp.weight, AsinhChiSquareComparator{}));
@@ -271,33 +299,50 @@ SpreadModelPerFrame SpreadModelPerFrameTask::computeFrameSpread(SourceInterface&
     return invalidResult();
   }
   auto stamp = prepareFitStamp(frame_images, frame_info, offset, width, height);
-  const auto& centroid = source.getProperty<PixelCentroid>();
-  const auto iso_flux = source.getProperty<IsophotalFlux>().getFlux();
-  const double guess_x = centroid.getCentroidX();
-  const double guess_y = centroid.getCentroidY();
   // The point fit has three free parameters (x, y, flux); require at least
   // one residual degree of freedom after masking.
-  if (stamp.valid_pixels < 4 || !finite(iso_flux) || !finite(guess_x) || !finite(guess_y)) {
+  if (stamp.valid_pixels < 4) {
     return invalidResult();
   }
-  // FIXME: temporary hardcoded floor, matching PythonConfig/ObjectInfo.cpp.
-  // Keep the initial flux positive for ExpSigmoidConverter; this should be configurable.
-  const auto flux_guess = std::max<double>(iso_flux, 0.0001);
-  SourceModel source_model(flux_guess, guess_x, guess_y, 5.0 /* FIXME radius_guess * 2 */);
   const auto reference_coordinates = source.getProperty<ReferenceCoordinates>().getCoordinateSystem();
-  auto point = source_model.createPointModelForFrame(reference_coordinates, frame_coordinates, offset);
-  if (!centreInFrame(point, offset, frame_info)) {
-    return invalidResult();
-  }
   DownSampledImagePsf psf(psf_property.getPixelSampling(), psf_property.getPsf(), down_scaling,
                           m_should_renormalize.at(m_instance));
+  ImageCoordinate guess;
+  double flux_guess;
+  if (m_no_detection_image) {
+    const auto world_centroid = source.getProperty<WorldCentroid>().getCentroid();
+    guess = reference_coordinates->worldToImage(world_centroid);
+    const auto frame_centre = frame_coordinates->worldToImage(world_centroid);
+    const ImageCoordinate stamp_centre(frame_centre.m_x - offset.m_x + 0.5, frame_centre.m_y - offset.m_y + 0.5);
+    if (!centreInFrame(stamp_centre, offset, frame_info)) {
+      return invalidResult();
+    }
+    flux_guess = estimateInitialFlux(stamp, stamp_centre, psf);
+  } else {
+    const auto& centroid = source.getProperty<PixelCentroid>();
+    guess = {centroid.getCentroidX(), centroid.getCentroidY()};
+    const auto iso_flux = source.getProperty<IsophotalFlux>().getFlux();
+    if (!finite(iso_flux)) {
+      return invalidResult();
+    }
+    // Match the positive flux floor used by PythonConfig/ObjectInfo.cpp.
+    flux_guess = std::max<double>(iso_flux, 0.0001);
+  }
+  if (!finite(flux_guess) || !finite(guess.m_x) || !finite(guess.m_y)) {
+    return invalidResult();
+  }
+  SourceModel source_model(flux_guess, guess.m_x, guess.m_y, 5.0 /* FIXME radius_guess * 2 */);
+  auto point = source_model.createPointModelForFrame(reference_coordinates, frame_coordinates, offset);
+  if (!centreInFrame({point.getX(), point.getY()}, offset, frame_info)) {
+    return invalidResult();
+  }
   if (!fitPointSource(source_model, std::move(point), stamp, psf, m_least_squares_engine, m_max_iterations)) {
     return invalidResult();
   }
   // Snapshot the fitted position in exactly the same pixel convention as the point fit.
   const auto fitted_point = source_model.createPointModelForFrame(reference_coordinates, frame_coordinates, offset);
   const auto flux = source_model.flux->getValue();
-  if (!finite(flux) || flux <= 0 || !centreInFrame(fitted_point, offset, frame_info)) {
+  if (!finite(flux) || flux <= 0 || !centreInFrame({fitted_point.getX(), fitted_point.getY()}, offset, frame_info)) {
     return invalidResult();
   }
   const auto stamps = SpreadModelUtils::renderModels(fitted_point.getX(), fitted_point.getY(), flux, fwhm,
@@ -306,7 +351,14 @@ SpreadModelPerFrame SpreadModelPerFrameTask::computeFrameSpread(SourceInterface&
 }
 
 void SpreadModelPerFrameTask::computeProperties(SourceInterface& source) const {
-  const auto result = computeFrameSpread(source, computeDownScaling(source));
+  auto result = invalidResult();
+  try {
+    result = computeFrameSpread(source, computeDownScaling(source));
+  } catch (const InvalidCoordinatesException&) {
+    if (!m_no_detection_image) {
+      throw;
+    }
+  }
   source.setIndexedProperty<SpreadModelPerFrame>(m_instance, result.getSpreadModel(), result.getSpreadModelError());
 }
 

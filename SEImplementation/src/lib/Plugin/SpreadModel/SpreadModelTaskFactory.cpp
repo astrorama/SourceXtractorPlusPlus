@@ -19,6 +19,7 @@
 #include "SEImplementation/Plugin/SpreadModel/SpreadModelPerFrameTask.h"
 #include "SEImplementation/Plugin/SpreadModel/SpreadModelTask.h"
 #include "SEImplementation/Plugin/SpreadModel/SpreadModelTaskFactory.h"
+#include "SEImplementation/Configuration/DetectionFrameConfig.h"
 #include "SEImplementation/Configuration/MeasurementImageConfig.h"
 #include "SEImplementation/Configuration/LegacyModelFittingConfig.h"
 #include "SEImplementation/Configuration/SamplingConfig.h"
@@ -31,7 +32,7 @@ std::shared_ptr<Task> SpreadModelTaskFactory::createTask(const PropertyId& prope
       m_should_renormalize.count(property_id.getIndex()) != 0) {
     return std::make_shared<SpreadModelPerFrameTask>(property_id.getIndex(), m_measurement_frames,
         m_max_iterations, m_least_squares_engine,
-        m_scale_factor, m_max_fit_size, m_should_renormalize);
+        m_scale_factor, m_max_fit_size, m_should_renormalize, m_no_detection_image);
   }
 
   if (property_id == PropertyId::create<SpreadModel>()) {
@@ -42,12 +43,14 @@ std::shared_ptr<Task> SpreadModelTaskFactory::createTask(const PropertyId& prope
 }
 
 void SpreadModelTaskFactory::reportConfigDependencies(Euclid::Configuration::ConfigManager& manager) const {
+  manager.registerConfiguration<DetectionFrameConfig>();
   manager.registerConfiguration<MeasurementImageConfig>();
   manager.registerConfiguration<LegacyModelFittingConfig>();
   manager.registerConfiguration<SamplingConfig>();
 }
 
 void SpreadModelTaskFactory::configure(Euclid::Configuration::ConfigManager& manager) {
+  m_no_detection_image = manager.getConfiguration<DetectionFrameConfig>().getDetectionFrames().empty();
   auto& measurement_config = manager.getConfiguration<MeasurementImageConfig>();
   for (auto& image_info : measurement_config.getImageInfos()) {
     m_measurement_frames.push_back(image_info.m_id);
