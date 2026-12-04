@@ -122,10 +122,14 @@ void MultithreadedMeasurement::outputThreadStatic(MultithreadedMeasurement *meas
 void MultithreadedMeasurement::outputThreadLoop() {
   while (m_thread_pool->activeThreads() > 0) {
     {
-      std::lock_guard<std::mutex> output_lock(m_output_queue_mutex);
+      std::unique_lock<std::mutex> output_lock(m_output_queue_mutex);
 
       while (!m_output_queue.empty()) {
-        sendSource(std::move(m_output_queue.front().second));
+        // Keep the entry until delivery finishes so synchronizeThreads() still waits for it.
+        auto source_group = std::move(m_output_queue.front().second);
+        output_lock.unlock();
+        sendSource(std::move(source_group));
+        output_lock.lock();
         m_output_queue.pop_front();
       }
 
