@@ -190,4 +190,5 @@ Measurements
   Position
   Photom
   Model
+  SpreadModel
 
