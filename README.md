@@ -27,9 +27,12 @@ conda activate sourcex
 
 We recommend always using an explicit version number as there is no guarantee that `conda` will install the latest version otherwise.
 
-Fedora and RPM
+## Fedora and RPM
 
-RPM packages are temporarily not available due to technical problems.
+Fedora RPMs are now available to download and install manually (files attached with release):
+
+For example:
+`dnf install ./sourcextractor++-1.2.0-1.fc44.x86_64.rpm`
 
 ## Test Data Set
 
