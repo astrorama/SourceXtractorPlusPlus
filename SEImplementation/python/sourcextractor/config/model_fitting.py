@@ -422,7 +422,7 @@ class ModelBase(cpp.Id):
     """
     Base class for all models.
     """
-    
+
     def get_params(self):
         return []
 
@@ -449,7 +449,7 @@ class CoordinateModelBase(ModelBase):
         self.x_coord = x_coord if isinstance(x_coord, ParameterBase) else ConstantParameter(x_coord)
         self.y_coord = y_coord if isinstance(y_coord, ParameterBase) else ConstantParameter(y_coord)
         self.flux = flux if isinstance(flux, ParameterBase) else ConstantParameter(flux)
-        
+
     def get_params(self):
         return [self.x_coord, self.y_coord, self.flux]
 
@@ -530,7 +530,7 @@ class ConstantModel(ModelBase):
             return 'ConstantModel[value={}]'.format(self.value)
         else:
             return 'ConstantModel[value={}]'.format(self.value.id)
-        
+
         def get_params(self):
             return [self.value]
 
@@ -745,11 +745,14 @@ class ComputeGraphModel(CoordinateModelBase):
         Dictionary of custom parameters for the ONNX model
     """
 
-    def __init__(self, models, x_coord, y_coord, flux, params={}):
+    def __init__(self, models, x_coord, y_coord, flux, params=None):
         """
         Constructor.
         """
         CoordinateModelBase.__init__(self, x_coord, y_coord, flux)
+
+        # Convert and remove reserved entries only in this model's dictionary.
+        params = dict(params) if params is not None else {}
 
         ratio_name = "_aspect_ratio"
         angle_name = "_angle"
@@ -826,6 +829,7 @@ class WorldCoordinate:
 def pixel_to_world_coordinate(x, y):
     """
     Transform an (X, Y) in pixel coordinates on the detection image to (RA, DEC) in world coordinates.
+
     Parameters
     ----------
     x : float
@@ -1061,7 +1065,8 @@ class ModelFitting:
         self.params_dict = {"max_iterations": 200, "modified_chi_squared_scale": 10, "engine": "",
                             "use_iterative_fitting": True, "meta_iterations": 5,
                             "deblend_factor": 0.95, "meta_iteration_stop": 0.0001,
-                            "window_type": WindowType.RECTANGLE, "ellipse_scale": 3.0
+                            "window_type": WindowType.RECTANGLE, "ellipse_scale": 3.0,
+                            "show_fitting_areas": False
                             }
 
     def _set_model_to_frames(self, group, model):
@@ -1229,31 +1234,42 @@ class ModelFitting:
 
         """
         self.params_dict["meta_iteration_stop"] = meta_iteration_stop
-        
+
     def set_window_type(self, window_type):
         """
         Parameters
         ----------
-        
+
         window_type : WindowType
             specify the type of model fitting window
 
         """
-        if type(window_type) != WindowType:
+        if type(window_type) is not WindowType:
             raise TypeError("Window type must be a WindowType enum value!")
-        
+
         self.params_dict["window_type"] = window_type
 
     def set_ellipse_scale(self, ellipse_scale):
         """
         Parameters
         ----------
-        
+
         ellipse_scale : double
-            specify scaling of elliptic footprints 
+            specify scaling of elliptic footprints
 
         """
         self.params_dict["ellipse_scale"] = ellipse_scale
+
+    def set_show_fitting_areas(self, show_fitting_areas):
+        """
+        Parameters
+        ----------
+
+        show_fitting_areas : bool
+            Specify whether to output the model fitting windows.
+
+        """
+        self.params_dict["show_fitting_areas"] = show_fitting_areas
 
 
 def print_model_fitting_info(group, show_params=False, prefix='', file=sys.stderr):
